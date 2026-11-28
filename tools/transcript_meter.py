@@ -593,8 +593,13 @@ def total_of(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 # ----------------------------------------------------------------------------------------------- cost state
 
-def read_cost_state(path: Path) -> tuple[dict[str, dict[str, Any]], str]:
-    """UNVERIFIED reader: per-model totals of the CLI, from a JSON file or from cost-state lines (JSONL)."""
+def read_cost_sessions(path: Path, file_index: int) -> tuple[dict[str, dict[str, Any]], str]:
+    """Sessions of one cost-state file as {session key: per-model usage map}, plus the file's sha256.
+
+    Shapes: the copied CLI file ({"projects": {<path>: {"lastSessionId", "lastModelUsage"}}}, one session per
+    project entry), items with modelUsage/model_usage, JSON lines, or a flat model map. A key without a session
+    id is a position key that includes the file index, so files never collide on it.
+    """
     raw = read_bytes(path, "--cost-state")
     try:
         text = raw.decode("utf-8-sig")
@@ -614,11 +619,17 @@ def read_cost_state(path: Path) -> tuple[dict[str, dict[str, Any]], str]:
     for position, item in enumerate(flat):
         if not isinstance(item, dict):
             raise MeterError("--cost-state: an entry is not a JSON object")
+        if isinstance(item.get("projects"), dict):
+            for project, entry in item["projects"].items():
+                if isinstance(entry, dict) and isinstance(entry.get("lastModelUsage"), dict):
+                    key = str(entry.get("lastSessionId") or f"#{file_index}.{position}:{project}")
+                    sessions[key] = entry["lastModelUsage"]
+            continue
         if "modelUsage" in item or "model_usage" in item:
             usage = item.get("modelUsage", item.get("model_usage"))
-            key = str(item.get("sessionId") or f"#{position}")
+            key = str(item.get("sessionId") or f"#{file_index}.{position}")
         elif item and all(isinstance(v, dict) for v in item.values()):
-            usage, key = item, f"#{position}"
+            usage, key = item, f"#{file_index}.{position}"
         else:
             continue
         if not isinstance(usage, dict):
@@ -626,6 +637,20 @@ def read_cost_state(path: Path) -> tuple[dict[str, dict[str, Any]], str]:
         sessions[key] = usage
     if not sessions:
         raise MeterError("--cost-state holds no per-model usage map")
+    return sessions, sha256(raw)
+
+
+def read_cost_state(paths: list[Path]) -> tuple[dict[str, dict[str, Any]], list[str], int]:
+    """UNVERIFIED reader: per-model CLI totals over all files; returns (totals, per-file sha256, distinct sessions).
+
+    Sessions are merged by key across the files, so one session id in two files counts once (later file wins).
+    """
+    sessions: dict[str, dict[str, Any]] = {}
+    digests: list[str] = []
+    for index, path in enumerate(paths):
+        found, digest = read_cost_sessions(path, index)
+        sessions.update(found)
+        digests.append(digest)
     totals: dict[str, dict[str, Any]] = {}
     for usage in sessions.values():
         for model, fields in usage.items():
@@ -639,11 +664,12 @@ def read_cost_state(path: Path) -> tuple[dict[str, dict[str, Any]], str]:
                 if isinstance(value, bool) or not isinstance(value, (int, float)):
                     raise MeterError(f"--cost-state: {name} of {model} is not a number")
                 row[name] += Decimal(str(value)) if name == "usd" else int(value)
-    return totals, sha256(raw)
+    return totals, digests, len(sessions)
 
 
-def cost_state_block(path: Path, by_model: dict[str, Any]) -> dict[str, Any]:
-    totals, digest = read_cost_state(path)
+def cost_state_block(paths: list[Path], by_model: dict[str, Any]) -> dict[str, Any]:
+    """`source_sha256` is a list: one sha256 per --cost-state file, in the order given."""
+    totals, digests, session_count = read_cost_state(paths)
     models: dict[str, Any] = {}
     for model in sorted(set(totals) | set(by_model)):
         cli, meter = totals.get(model), by_model.get(model)
@@ -659,8 +685,9 @@ def cost_state_block(path: Path, by_model: dict[str, Any]) -> dict[str, Any]:
         if cli is not None and meter is not None and meter["usd"] is not None:
             entry["meter_minus_cli_usd"] = round(meter["usd"] - quant(cli["usd"]), 6)
         models[model] = entry
-    return {"verified": False, "source_sha256": digest, "models": models,
-            "note": "field map unverified until the dev test (T-67); the CLI state may cover fewer sessions than the arm"}
+    return {"verified": False, "source_sha256": digests, "models": models,
+            "note": f"read {session_count} sessions from {len(paths)} files; field map unverified until the dev test "
+                    "(T-67); the CLI state may cover fewer sessions than the arm"}
 
 
 # ----------------------------------------------------------------------------------------------- the meter
@@ -677,7 +704,7 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
     prices = load_prices(Path(args.prices))
     efforts, effort_hash = load_effort(Path(args.effort_log))
     texts = load_texts(Path(args.texts))
-    cost_path = Path(args.cost_state) if args.cost_state else None
+    cost_paths = [Path(p) for p in args.cost_state] if args.cost_state else None
     recs, transcripts_hash, file_count = load_transcripts(Path(args.transcripts))
     windows = build_windows(efforts, args.arm)
     order = {w.label: w.order for w in windows}
@@ -868,8 +895,8 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
         "compactions": sum(i["compactions"] for i in steps.values()),
         "writes": {"by_actor": by_actor, "memory": memory_writes, "shell_writes": "not attributed"},
     }
-    if cost_path is not None:
-        result["cost_state"] = cost_state_block(cost_path, by_model)
+    if cost_paths:
+        result["cost_state"] = cost_state_block(cost_paths, by_model)
     raw = raw_tables(counted, turns, raw_writes)
     return plain(result), raw
 
@@ -915,7 +942,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", required=True, help="totals JSON (numbers, labels, hashes)")
     parser.add_argument("--raw-out", required=True, help="folder for the raw tables, outside the repository")
     parser.add_argument("--model", default=None, help="the arm's fixed main model id")
-    parser.add_argument("--cost-state", default=None, help="the CLI's own cost state (field map unverified)")
+    parser.add_argument("--cost-state", action="append", default=None,
+                        help="the CLI's own cost state (field map unverified); repeatable, sessions merge by id")
     parser.add_argument("--prices", default=str(DEFAULT_PRICES), help="price file (default bench/build/prices.json)")
     args = parser.parse_args(argv)
     try:

@@ -433,7 +433,10 @@ def test_end_step_copies_the_cost_state_and_the_meter_gets_the_newest(env, monke
     assert json.loads(newest.read_text(encoding="utf-8")) == {"projects": {"p": {"lastCost": 2}}}
     meter_calls = [c for c in calls if "--cost-state" in c]
     assert len(meter_calls) == 1
-    assert Path(meter_calls[0][meter_calls[0].index("--cost-state") + 1]) == newest
+    argv = meter_calls[0]
+    passed = [Path(argv[i + 1]) for i, a in enumerate(argv) if a == "--cost-state"]
+    assert newest in passed
+    assert passed == sorted((root / "runlog" / "cost-state").glob("plain-*.json")) and len(passed) == 2
 
 
 def test_end_step_rejects_a_bad_number_and_reports_a_pushed_head(env, monkeypatch, capsys):

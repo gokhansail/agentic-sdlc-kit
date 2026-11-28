@@ -246,8 +246,8 @@ def run_meter(run: Run, setup: dict[str, Any], arm: str) -> str | None:
     if setup.get("model_id"):
         argv += ["--model", setup["model_id"]]
     captured = sorted((run.runlog / "cost-state").glob(f"{arm}-*.json"))
-    if captured:
-        argv += ["--cost-state", str(captured[-1])]
+    for copy in captured:
+        argv += ["--cost-state", str(copy)]
     done = subprocess.run(argv, capture_output=True, text=True, timeout=600)
     if done.returncode != 0:
         return "meter: " + (done.stderr.strip().splitlines() or ["failed"])[-1]

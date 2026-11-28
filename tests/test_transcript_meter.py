@@ -377,6 +377,46 @@ def test_cost_state_in_json_lines_sums_the_last_state_of_each_session(tmp_path: 
     assert result["cost_state"]["models"][SONNET]["cli"]["usd"] == 2.5
 
 
+def run_meter_states(tmp_path: Path, *states: Path) -> dict[str, Any]:
+    args = {k: v for k, v in {"transcripts": FIX / "arm", "effort-log": FIX / "effort-log.csv", "texts": FIX / "texts.json",
+                              "arm": "plain", "model": SONNET, "prices": FIX / "prices-test.json",
+                              "out": tmp_path / "o.json", "raw-out": tmp_path / "raw"}.items()}
+    argv: list[str] = []
+    for key, value in args.items():
+        argv += [f"--{key}", str(value)]
+    for state in states:
+        argv += ["--cost-state", str(state)]
+    assert tm.main(argv) == 0
+    return json.loads((tmp_path / "o.json").read_text(encoding="utf-8"))
+
+
+def test_the_copied_cli_shape_in_two_files_sums_both_sessions(tmp_path: Path) -> None:
+    block = run_meter_states(tmp_path, FIX / "cli-state-1.json", FIX / "cli-state-2.json")["cost_state"]
+    assert block["models"][SONNET]["cli"] == {"input": 15, "output": 26, "cache_read": 370, "cache_write": 48, "usd": 0.75}
+    assert block["models"]["claude-haiku-5-5"]["cli"]["input"] == 1
+    assert len(block["source_sha256"]) == 2 and "2 sessions from 2 files" in block["note"]
+
+
+def test_the_same_session_id_in_two_files_is_counted_once_and_the_later_file_wins(tmp_path: Path) -> None:
+    later = tmp_path / "later.json"
+    data = json.loads((FIX / "cli-state-1.json").read_text(encoding="utf-8"))
+    data["projects"]["C:/x/p"]["lastModelUsage"][SONNET]["inputTokens"] = 99
+    later.write_text(json.dumps(data), encoding="utf-8")
+    block = run_meter_states(tmp_path, FIX / "cli-state-1.json", later)["cost_state"]
+    assert block["models"][SONNET]["cli"]["input"] == 99 and block["models"][SONNET]["cli"]["usd"] == 0.25
+    assert "1 sessions from 2 files" in block["note"]
+
+
+def test_a_copied_entry_without_a_session_id_gets_a_position_key_per_file(tmp_path: Path) -> None:
+    states = []
+    for name in ("a.json", "b.json"):
+        path = tmp_path / name
+        path.write_text(json.dumps({"projects": {"C:/x/p": {"lastModelUsage": {SONNET: {"inputTokens": 2}}}}}), encoding="utf-8")
+        states.append(path)
+    block = run_meter_states(tmp_path, *states)["cost_state"]
+    assert block["models"][SONNET]["cli"]["input"] == 4
+
+
 # ----------------------------------------------------------------------------------------------- output rules
 
 def test_a_second_run_is_byte_equal(tmp_path: Path) -> None:

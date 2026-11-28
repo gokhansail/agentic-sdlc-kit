@@ -1,0 +1,11 @@
+{
+  "projects": {
+    "C:/x/p": {
+      "lastCost": 0.75,
+      "lastSessionId": "s-2",
+      "lastModelUsage": {
+        "claude-sonnet-5-5": {"inputTokens": 5, "outputTokens": 6, "cacheReadInputTokens": 70, "cacheCreationInputTokens": 8, "webSearchRequests": 0, "costUSD": 0.5}
+      }
+    }
+  }
+}
