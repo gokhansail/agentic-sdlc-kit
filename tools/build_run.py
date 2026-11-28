@@ -210,9 +210,23 @@ def usd_of(value: Any) -> Decimal:
     return Decimal(str(value)) if value is not None else Decimal(0)
 
 
+def cli_usd_sum(data: dict[str, Any]) -> Decimal | None:
+    """Sum of the CLI-reported usd over models in the meter's cost_state block; None when it has no cli entry."""
+    models = (data.get("cost_state") or {}).get("models")
+    if not isinstance(models, dict):
+        return None
+    values = [m["cli"]["usd"] for m in models.values()
+              if isinstance(m, dict) and isinstance(m.get("cli"), dict) and m["cli"].get("usd") is not None]
+    return sum((usd_of(v) for v in values), Decimal(0)) if values else None
+
+
 def arm_spent(run: Run, arm: str) -> Decimal:
     data = meter_totals(run, arm)
-    return usd_of(data["totals"]["usd"]) if data else Decimal(0)
+    if not data:
+        return Decimal(0)
+    metered = usd_of(data["totals"]["usd"])
+    cli = cli_usd_sum(data)
+    return max(metered, cli) if cli is not None else metered
 
 
 def step_spent(run: Run, arm: str, step: str) -> Decimal | None:

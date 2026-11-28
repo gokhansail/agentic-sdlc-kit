@@ -315,6 +315,37 @@ def test_next_stops_at_the_ceiling(env, capsys):
     assert run(root, "status") == 0
 
 
+def write_meter(root: Path, arm: str, payload: dict) -> None:
+    meter = root / "runlog" / "meter"
+    meter.mkdir(parents=True, exist_ok=True)
+    (meter / f"{arm}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def cost_state_block(*cli_usd: float) -> dict:
+    models = {f"model-{i}": {"cli": {"usd": usd}} for i, usd in enumerate(cli_usd)}
+    models["no-cli-model"] = {"transcript": {"usd": 99.0}}
+    return {"models": models, "note": "not a model"}
+
+
+def test_arm_spent_takes_the_cli_sum_when_it_is_above_the_meter(env):
+    root = make_setup(env)
+    write_meter(root, "plain", {"totals": {"usd": 5.0}, "steps": {}, "cost_state": cost_state_block(4.0, 3.5)})
+    assert br.arm_spent(br.Run(root), "plain") == br.Decimal("7.5")
+
+
+def test_arm_spent_keeps_the_meter_when_the_cli_sum_is_below(env):
+    root = make_setup(env)
+    write_meter(root, "plain", {"totals": {"usd": 5.0}, "steps": {}, "cost_state": cost_state_block(1.0, 2.0)})
+    assert br.arm_spent(br.Run(root), "plain") == br.Decimal("5.0")
+
+
+def test_arm_spent_without_a_cost_state_block_is_the_meter(env):
+    root = make_setup(env)
+    write_meter(root, "plain", {"totals": {"usd": 5.0}, "steps": {}})
+    assert br.arm_spent(br.Run(root), "plain") == br.Decimal("5.0")
+    assert br.arm_spent(br.Run(root), "kit") == br.Decimal(0)
+
+
 # ----------------------------------------------------------------------------------------------- copy, log
 
 def test_copy_replaces_the_key_and_logs(env, capsys):

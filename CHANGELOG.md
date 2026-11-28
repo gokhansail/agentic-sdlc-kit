@@ -6,6 +6,7 @@ What is this file? The user-visible changes per version, in Keep a Changelog sty
 
 ### Added
 
+- Build bench spend (T-80, DEC-088, `tools/build_run.py`): `arm_spent` returns the larger of the meter total and the sum of `cost_state.models.*.cli.usd` in the meter output, so the ceiling check counts what the CLI reports.
 - Build bench (T-78, `tools/build_run.py`): `end-step` copies the CLI cost state before it runs the meter, so the last session of each arm is counted.
 - Meter cost state (T-79, `tools/transcript_meter.py`, `tools/build_run.py`): reads the copied CLI file (`projects.<path>.lastModelUsage`), accepts `--cost-state` more than once and counts a session id once; the build bench passes every copy of the arm.
 - Build bench, dev test part 1 fixes (T-77, `tools/build_run.py`, `tools/transcript_meter.py`): `launch` passes `--permission-mode auto --effort medium` and sets `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and prints both; `setup` writes `"disableClaudeAiConnectors": true` into `c0`, `c1`, `c2`; the meter matches `{FAKE_KEY}` in a frozen text as `sk-` plus 40 letters or digits, so the S8 paste counts as a step.

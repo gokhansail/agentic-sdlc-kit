@@ -739,3 +739,11 @@ Entry format: date, question, options, decision, reason, consequences, outcome.
 - Reason: the first real data comes about 2 sessions after this decision instead of 4 to 5; the tooling already took 6 tasks.
 - Consequences: without the handoff, the bench is a case study with n = 1 per arm; DEC-082 named the handoff as the only part that can carry a causal claim, and the results page says that it was not run. The 65 USD ceiling stays; the 15 USD handoff and 5 USD blind reserves stay unspent until the decision after T-69. T-65 drops the handoff config `c3`, the blind key and the separate `click` command (a permission click is a `log` line). The dev test drops no check that the build run needs.
 - Outcome:
+
+## DEC-088 Bench spend counts the larger of the meter and the CLI cost state
+- Date: 2026-11-28 · Question: `build_run.py` reads spend (pilot cost, projections, ceiling, the START or STOP check) from the transcript meter only; on the T-67 dev test the meter was 8.0% (kit arm, Opus main) and about 11% (pilot) under the CLI's own cost state, because some requests are not in the transcript.
+- Options: 1 arm spend = the larger of the meter total and the CLI cost state total (summed sessions, T-79); per-step spend stays the meter. 2 the CLI cost state only. 3 keep the meter only and note the gap.
+- Decision: the customer's word, option 1 (TL recommendation), before the T-68 pilot sets the ceilings.
+- Reason: a ceiling read from a number that runs low lets the build pass its budget unseen; the larger figure keeps the error on the safe side. The CLI state alone has no per-step split and its field map was checked on 2 sessions only.
+- Consequences: projections and the ceiling come from the larger figure; the meter stays the source for tokens, per-step USD and the comparison between arms; the per-step soft and hard caps read the meter and may run up to about 11% low, which the results page states. T-80 implements it.
+- Outcome:
