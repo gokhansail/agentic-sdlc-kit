@@ -6,6 +6,7 @@ What is this file? The user-visible changes per version, in Keep a Changelog sty
 
 ### Added
 
+- Transcript meter (T-81, `tools/transcript_meter.py`): a user line starting with "[Request interrupted by user" is a human turn of kind `interrupt`; host lines (`host_synthetic`, `<task-notification>`, `<system-reminder>`) are no longer human turns and are counted in `auto_lines` per step and in total.
 - Build bench spend (T-80, DEC-088, `tools/build_run.py`): `arm_spent` returns the larger of the meter total and the sum of `cost_state.models.*.cli.usd` in the meter output, so the ceiling check counts what the CLI reports.
 - Build bench (T-78, `tools/build_run.py`): `end-step` copies the CLI cost state before it runs the meter, so the last session of each arm is counted.
 - Meter cost state (T-79, `tools/transcript_meter.py`, `tools/build_run.py`): reads the copied CLI file (`projects.<path>.lastModelUsage`), accepts `--cost-state` more than once and counts a session id once; the build bench passes every copy of the arm.

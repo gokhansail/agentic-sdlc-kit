@@ -21,8 +21,11 @@ What it counts:
   last event before the next human turn. Maintainer minutes are the `minutes` of the `end_step` rows.
 - Human turns of the main sessions (not tool results, not sub-agent prompts): matched verbatim, after whitespace
   normalisation, to `--texts` (a JSON object `{"<id>": {"type": "step|fix|answer|approval|resume", "text": "..."}}`;
-  several texts pasted in one message match as the joined sequence). A slash command is `command`, anything else
-  is `other` (a deviation, listed by hash).
+  several texts pasted in one message match as the joined sequence). A slash command is `command`, a stripped text
+  starting with "[Request interrupted by user" is `interrupt` (the human pressing Esc; still a turn), anything else
+  is `other` (a deviation, listed by hash). Host lines (`turnOrigin` host_synthetic, or text starting with
+  `<task-notification>` or `<system-reminder>`) are not turns: they are counted in `auto_lines` per step and in
+  total, and they do not start, split or extend an active-time span.
 - Sub-agents by type, compactions, session starts, Edit and Write calls by actor, writes into a `memory` folder.
   Shell writes cannot be attributed.
 
@@ -337,8 +340,21 @@ def match_texts(flat: str, texts: Texts) -> tuple[str, ...] | None:
     return walk(0) if flat else None
 
 
+HOST_PREFIXES = ("<task-notification>", "<system-reminder>")
+INTERRUPT_PREFIX = "[Request interrupted by user"
+
+
+def is_host_line(data: dict[str, Any], text: str | None) -> bool:
+    """A user line written by the host (reminders, task notices), not typed by the human."""
+    if data.get("turnOrigin") == "host_synthetic":
+        return True
+    return text is not None and text.strip().startswith(HOST_PREFIXES)
+
+
 def classify_turn(text: str, texts: Texts) -> tuple[str, tuple[str, ...]]:
     flat = norm_text(text)
+    if text.strip().startswith(INTERRUPT_PREFIX):
+        return "interrupt", ()
     ids = match_texts(flat, texts)
     if ids:
         kinds = {texts.types[i] for i in ids}
@@ -717,7 +733,7 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
     def step(label: str) -> dict[str, Any]:
         return steps.setdefault(label, {
             "human_turns": defaultdict(int), "text_ids": defaultdict(int), "other_turns": [], "compactions": 0,
-            "session_starts": 0, "subagents": defaultdict(int), "active_us": 0,
+            "session_starts": 0, "auto_lines": 0, "subagents": defaultdict(int), "active_us": 0,
             "writes": defaultdict(lambda: defaultdict(int))})
 
     for window in windows:
@@ -729,15 +745,20 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
     events: list[dt.datetime] = []
     for rec in recs:
         data = rec.data
-        if rec.ts is not None and data.get("type") in EVENT_TYPES:
+        main_user = not rec.sub and data.get("type") == "user"
+        host_line = main_user and is_host_line(data, user_text(data.get("message")))
+        if rec.ts is not None and data.get("type") in EVENT_TYPES and not host_line:
             events.append(rec.ts)
-        if rec.sub or data.get("type") != "user":
+        if not main_user:
             continue
         uuid = data.get("uuid")
         if isinstance(uuid, str):
             if uuid in seen_uuid:
                 continue
             seen_uuid.add(uuid)
+        if host_line:
+            step(step_of(windows, rec.ts))["auto_lines"] += 1
+            continue
         if data.get("isMeta") or data.get("isCompactSummary") or data.get("promptSource") == "system":
             continue
         text = user_text(data.get("message"))
@@ -891,6 +912,7 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
         "human_turns": turn_totals,
         "text_ids": id_totals,
         "subagents": sub_counts,
+        "auto_lines": sum(i["auto_lines"] for i in steps.values()),
         "session_starts": sum(i["session_starts"] for i in steps.values()),
         "compactions": sum(i["compactions"] for i in steps.values()),
         "writes": {"by_actor": by_actor, "memory": memory_writes, "shell_writes": "not attributed"},

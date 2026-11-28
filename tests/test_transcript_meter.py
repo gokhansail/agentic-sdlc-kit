@@ -222,6 +222,45 @@ def test_non_human_user_lines_and_slash_text(tmp_path: Path) -> None:
     assert result["human_turns"] == {"command": 1, "step": 1}
 
 
+def test_interrupt_and_host_lines_are_typed_and_counted(tmp_path: Path) -> None:
+    lines = [
+        user("u1", "2026-01-01T09:01:00Z", "Go."),
+        assistant("a1", "2026-01-01T09:01:30Z", "m1", 1),
+        user("u2", "2026-01-01T09:02:00Z", "[Request interrupted by user for tool use]", rowSource="x"),
+        user("u3", "2026-01-01T09:03:00Z", "<system-reminder>note</system-reminder>", turnOrigin="host_synthetic"),
+        user("u4", "2026-01-01T09:04:00Z", "<task-notification>done</task-notification>"),
+        user("u5", "2026-01-01T09:05:00Z", "some free text"),
+    ]
+    code, result, _, _ = run_syn(tmp_path, {"main.jsonl": lines})
+    assert code == 0 and result is not None
+    assert result["steps"]["1"]["human_turns"] == {"step": 1, "interrupt": 1, "other": 1}
+    assert result["human_turns"] == {"step": 1, "interrupt": 1, "other": 1}
+    assert result["steps"]["1"]["auto_lines"] == 2 and result["auto_lines"] == 2
+
+
+def test_a_step_without_host_lines_has_auto_lines_zero_and_the_text_tag_alone_is_a_host_line(tmp_path: Path) -> None:
+    code, result, _, _ = run_syn(tmp_path, {"main.jsonl": [user("u1", "2026-01-01T09:01:00Z", "Go.")]})
+    assert code == 0 and result is not None
+    assert result["steps"]["1"]["auto_lines"] == 0 and result["auto_lines"] == 0
+    assert tm.is_host_line({}, "  <system-reminder>x") and not tm.is_host_line({}, "plain")
+
+
+def test_a_host_line_between_two_turns_does_not_change_active_minutes(tmp_path: Path) -> None:
+    base = [
+        user("u1", "2026-01-01T09:01:00Z", "Go."),
+        assistant("a1", "2026-01-01T09:02:00Z", "m1", 1),
+        user("u2", "2026-01-01T09:06:00Z", "second thought"),
+        assistant("a2", "2026-01-01T09:07:00Z", "m2", 1),
+    ]
+    host = user("h1", "2026-01-01T09:04:00Z", "<system-reminder>x</system-reminder>", turnOrigin="host_synthetic")
+    late = user("h2", "2026-01-01T09:05:30Z", "<task-notification>y</task-notification>")
+    _, plain, _, _ = run_syn(tmp_path / "a", {"main.jsonl": base})
+    _, withhost, _, _ = run_syn(tmp_path / "b", {"main.jsonl": base[:2] + [host, late] + base[2:]})
+    assert plain is not None and withhost is not None
+    assert plain["steps"]["1"]["active_minutes"] == withhost["steps"]["1"]["active_minutes"]
+    assert withhost["steps"]["1"]["human_turns"] == plain["steps"]["1"]["human_turns"]
+
+
 # ----------------------------------------------------------------------------------------------- USD
 
 def test_an_unpriced_model_gives_tokens_and_null_usd() -> None:

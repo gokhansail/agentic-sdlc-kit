@@ -3,7 +3,7 @@
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
 Last updated: 2026-11-28
-Now: Phase 6: T-78, T-79, T-80 done 2026-11-28, pilot root set up; next T-68 pilot in the maintainer's terminal · repository public · code written, last full run 1431 passed, 15 skipped.
+Now: Phase 6: T-78 to T-81 done 2026-11-28, pilot root set up; next T-68 pilot in the maintainer's terminal · repository public · code written, last full run 1434 passed, 15 skipped.
 
 ## Phase
 
@@ -23,6 +23,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Done
 
+- T-81 meter types interrupt markers and host lines (`developer`, Sonnet, medium, review rounds 0): 3 new tests; full suite 1434 passed, 15 skipped; pushed 2026-11-28. Permission waits stay a stated limit.
 - T-80 arm spend = larger of meter and CLI cost state (DEC-088; `developer`, Sonnet, medium, review rounds 0): 3 new tests; full suite 1431 passed, 15 skipped; pushed 2026-11-28. Pilot root set up the same day (CLI 2.1.332, kit extract hash equal to the dev test).
 - T-79 meter reads the copied CLI cost state (`developer`, Sonnet, medium, review rounds 0): repeatable `--cost-state`, sessions merged by id, every copy passed by end-step; real kit copies: Opus CLI 1.0699 USD against meter 0.9839, Sonnet equal; full suite 1428 passed, 15 skipped; finding 7 closed; pushed 2026-11-28.
 - Meter on the kit arm transcripts of T-67 part 2 (on copies): D12 sub-agent check passed; Opus main 8.0% under the CLI state.
@@ -44,7 +45,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Next
 
-- T-68 pilot in the maintainer's terminal; D9 and D10 seen in the pilot. Open from T-63: cost-state field map, 9 automated user lines count as `other`, permission waits not separated.
+- T-68 pilot in the maintainer's terminal; D9 and D10 seen in the pilot. Open from T-63: permission waits not separated (stated limit).
 - Then T-68 pilot, T-69 build run and T-72 results page. T-66, T-70 and T-71 are decided after T-69 (DEC-087).
 - Customer submits v0.1.1 to the plugin directory on 2026-11-27 (tracking tag `v0.1.1`); v0.1.1 triage waits (Open questions, plus `docs/toolchain.md` V-10).
 
