@@ -2,6 +2,17 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-11-28 (2) - T-79 to T-81, T-68 pilot, DEC-088, DEC-089
+
+- T-79 meter reads the copied CLI cost state; T-80 arm spend = larger of meter and CLI state (DEC-088); T-81 interrupt markers and host lines typed apart. Full suite 1434 passed, 15 skipped after T-81.
+- Pilot root set up by the TL (CLI 2.1.332, kit extract hash equal to the dev test). The maintainer logged in and pasted; the TL ran next, launch, copy, score and end-step from this session.
+- Launch refused at first: the desktop app's terminal has `ANTHROPIC_API_KEY`; removed in that shell only by a script outside the repository. 2 desktop app variables reached the child (`CLAUDE_AGENT_SDK_VERSION`, `CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS`); dropped by T-82.
+- Step 1: 9 minutes of arm work, 0 questions, commit and push. First score 35 of 59: all 24 browser tests failed to launch Chromium (harness 1.65.1 wants headless shell build 1255, only 1254 installed; the dev test scored an empty folder, so the miss did not show). The maintainer downloaded build 1255 into the harness `browsers` folder (123.8 MiB); rescore 59 of 59, 0 regressions, arch 0. The invalid score left a score row and an unused fix prompt row in the effort log (harness error, not counted).
+- Step 2: 4 minutes, 1 approval asked at the end; score 78 of 78, 0 regressions, arch 0. A1 copied twice (one extra paste row). Maintainer minutes 5 and 3 (TL estimates).
+- Pilot totals: meter 2.610178 USD, CLI cost state 2.610178 USD (1 resumed session over 3 copies), first-try shares s1 = s2 = 100%. Ceiling 42.39 USD, projections plain 1.31 and kit 3.26 USD per step. Meter step 1 active time 36.41 minutes (finding: resume start events, T-83).
+- DEC-089: the 8 dictated steps hand the arm the splitting the kit is for; next form is one large task for both arms, side by side. Hardening and ceiling wait for the rerun pilot.
+- Next: T-82, T-83, then the pilot rerun in the one-task form.
+
 ## 2026-11-28 (1) - T-67 meter on the kit arm, T-78
 
 - T-78 done (finding 5): end-step copies the CLI cost state before the meter; full suite 1425 passed, 15 skipped; pushed.

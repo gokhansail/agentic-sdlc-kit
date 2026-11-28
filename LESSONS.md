@@ -54,3 +54,9 @@ What is this file? General lessons from building agentic-sdlc-kit: problems met,
 - Cause: the maintainer copied each command from the chat with the copy button, which replaced the clipboard with the command text; 27 is the length of the length check itself. A screenshot taken between `copy` and the paste does the same, and one stray command went to the session as a human message.
 - Fix: the copy and the check were put on one line, so the helper writes after the line is copied; `copy step` ran from a second window right before the paste.
 - Lesson: in a run guide, any step that fills the clipboard comes last before the paste, with no copy or screenshot in between, and a check of the clipboard runs on the same line as the command that fills it.
+
+### 2026-11-28 - A dev test that could not see a missing browser
+- Problem: the first pilot score failed all 24 browser tests: the harness (`@playwright/test` 1.65.1) wanted Chromium headless shell build 1255, and only 1254 was installed.
+- Cause: the dev test scored a folder with no app, where every browser test fails anyway, so a browser that never started looked the same as an app that was not there.
+- Fix: build 1255 downloaded into the harness `browsers` folder; rescore 59 of 59.
+- Lesson: a harness check must include a run that is expected to pass (the reference), not only one that is expected to fail.
