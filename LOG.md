@@ -2,6 +2,16 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-11-28 (1) - T-67 meter on the kit arm, T-78
+
+- T-78 done (finding 5): end-step copies the CLI cost state before the meter; full suite 1425 passed, 15 skipped; pushed.
+- Meter on the kit arm transcripts of part 2 (maintainer go-ahead), run on copies outside the bench root: the effort log copy got one synthetic `paste_step` row for kit step 0 at the first kit launch (the kit arm has none, so the meter refused); cost state = the kit config's state after session 2. Bench root not written.
+- Meter: 30 messages, 1.0886 USD (Opus main 27 messages 0.9839, Sonnet developer 3 messages 0.1048).
+- CLI state, summed by hand over the 2 kit sessions (launch copy for session 1, final state for session 2): 1.1749 USD (Opus 1.0699, Sonnet 0.1048, Haiku 0.0003).
+- D12 sub-agent check passed: Sonnet developer meter 0.104764 against CLI 0.1047643. Opus main 8.0% under the CLI (pilot: about 11%); the gap is mostly cache reads (meter 1.27 M tokens, CLI 1.58 M) and input (meter 68, CLI 3104): requests the transcript does not hold.
+- New finding 7 (field map): the meter's `--cost-state` reader does not read the file `build_run.py` copies. The CLI keeps only the last session per project, under `projects.<path>.lastModelUsage.<model>` with `inputTokens`, `outputTokens`, `cacheReadInputTokens`, `cacheCreationInputTokens`, `costUSD` (and `lastSessionId`); the reader took `projects` as a model and reported 0. A per-arm total needs every copied session summed once, deduplicated by `lastSessionId`.
+- Next: fix task for finding 7, then T-68 pilot.
+
 ## 2026-11-27 (1) - T-67 dev test part 2
 
 - Source: the T-67 block in `TASKS.md` (part 2, part 2 D12, part 2 findings, left for T-67); the end of NOW NEXT in `TASKS.md`; the 2026-11-27 entry in `LESSONS.md`.
