@@ -34,6 +34,7 @@ import string
 import subprocess
 import sys
 import tarfile
+import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Sequence
@@ -170,8 +171,29 @@ class Run:
         buffer = io.StringIO()
         csv.writer(buffer, lineterminator="\n").writerow(
             [stamp, end if end is not None else stamp, arm, step, action, text_id, count, minutes, note])
-        with self.effort_path.open("a", encoding="utf-8", newline="") as handle:
-            handle.write(buffer.getvalue())
+        # Two arms run as two processes: take a lock file (O_CREAT|O_EXCL works on every OS with the standard
+        # library only) so rows are never interleaved or lost; fail loudly if it cannot be taken.
+        lock = self.effort_path.with_name(self.effort_path.name + ".lock")
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except FileExistsError:
+                pass
+            except PermissionError:  # Windows reports a lock file that is being deleted this way
+                pass
+            if time.monotonic() > deadline:
+                raise BenchError(f"the effort log is locked ({lock.name}); remove that file if no other run is writing")
+            time.sleep(0.01)
+        try:
+            with self.effort_path.open("a", encoding="utf-8", newline="") as handle:
+                handle.write(buffer.getvalue())
+        finally:
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
 
     def effort_rows(self) -> list[dict[str, str]]:
         with self.effort_path.open(encoding="utf-8", newline="") as handle:

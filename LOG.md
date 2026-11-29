@@ -2,6 +2,18 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-11-29 (2) - T-83 meter resume fix, effort log lock
+
+- T-83 [E] (`developer`, Sonnet, medium; review rounds 2).
+- Round 1: the meter dropped events of a new sessionId before its first human turn. Rerun on the stored pilot unchanged gave 36.41 minutes, because `--continue` keeps the same sessionId. TL found the cause in the transcript: 2 `attachment` records written 1 ms before the resumed step 2 turn extended the `/exit` command turn by 27.19 minutes.
+- Round 2: attachments are not span events. Rerun on the stored pilot (copies of the runlog inputs, output outside the bench root): step 1 active time 36.41 to 9.22 minutes; step 2 3.84 minutes unchanged; USD 2.610178 unchanged.
+- Full suite found the T-82 two-arm launch test flaky (1 failed of 1447; 1 of 3 when run alone): 2 stubs appended to one log file. Fixing it showed a real defect: the effort log lost a row when 2 arms appended at once. TL widened the contract to `tests/test_build_run.py` and `Run.log` in `tools/build_run.py`. `Run.log` now takes an `O_EXCL` lock file next to the effort log (10 s, BenchError on timeout). A lock left by a killed process must be removed by hand.
+- New tests: 8 threads x 25 rows give 200 rows; lock timeout raises.
+- TL checks: two-arm test 20 of 20 alone; full suite 1449 passed, 15 skipped.
+- Customer approved the push 2026-11-29. Push hash not given to scribe.
+- Note: the old pilot root uses the pre-T-82 run-state shape; the pilot rerun needs a new setup root.
+- Next: pilot rerun in the one-task form (new root, pilot arm, text W), maintainer's terminal.
+
 ## 2026-11-29 (1) - DEC-090 finish line, T-82 one large task
 
 - DEC-090: phase 6 ends after T-82, T-83, the pilot rerun, T-69 build run and T-72 results page; T-66, T-70 and T-71 dropped. Customer's word; TL recommendation.

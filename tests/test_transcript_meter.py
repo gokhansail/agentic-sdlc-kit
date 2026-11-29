@@ -261,6 +261,50 @@ def test_a_host_line_between_two_turns_does_not_change_active_minutes(tmp_path: 
     assert withhost["steps"]["1"]["human_turns"] == plain["steps"]["1"]["human_turns"]
 
 
+def test_a_resumed_sessions_start_events_do_not_extend_the_previous_turn(tmp_path: Path) -> None:
+    def tag(line: dict[str, Any], session: str) -> dict[str, Any]:
+        return {**line, "sessionId": session}
+
+    log = SIMPLE_LOG.replace("10:00:00Z", "11:00:00Z")
+    lines = [
+        tag(user("u1", "2026-01-01T09:00:00Z", "Go."), "s1"),
+        tag(assistant("a1", "2026-01-01T09:02:00Z", "m1", 1), "s1"),
+        tag(assistant("a2", "2026-01-01T09:04:00Z", "m2", 1), "s1"),
+        # the resumed session, 50 minutes later: start events first, then its first human turn
+        tag({"type": "system", "uuid": "sy2", "timestamp": "2026-01-01T09:54:00Z", "subtype": "informational"}, "s2"),
+        tag({"type": "attachment", "uuid": "at2", "timestamp": "2026-01-01T09:54:05Z"}, "s2"),
+        tag(user("h2", "2026-01-01T09:54:10Z", "<system-reminder>x</system-reminder>", turnOrigin="host_synthetic"), "s2"),
+        tag(user("u2", "2026-01-01T10:00:00Z", "second thought"), "s2"),
+        tag(assistant("a3", "2026-01-01T10:01:00Z", "m3", 1), "s2"),
+    ]
+    code, result, _, raw = run_syn(tmp_path, {"main.jsonl": lines}, log=log)
+    assert code == 0 and result is not None
+    assert result["steps"]["1"]["active_minutes"] == 5.0  # 4 minutes of turn 1 plus 1 minute of turn 2
+    assert row(result, step="1")["tokens"]["output"] == 3  # tokens are still counted for every message
+    assert result["session_starts"] == 2
+
+
+def test_attachments_before_a_resumed_turn_do_not_extend_the_exit_command_turn(tmp_path: Path) -> None:
+    log = SIMPLE_LOG.replace("10:00:00Z", "11:00:00Z")
+    lines = [
+        user("u1", "2026-01-01T09:00:00Z", "Go."),
+        assistant("a1", "2026-01-01T09:05:00Z", "m1", 1),
+        assistant("a2", "2026-01-01T09:09:00Z", "m2", 1),
+        user("c1", "2026-01-01T09:10:00Z", "<command-name>/exit</command-name>"),
+        user("c2", "2026-01-01T09:10:01Z", "<local-command-stdout>bye</local-command-stdout>"),
+        {"type": "file-history-snapshot", "uuid": "f1", "timestamp": "2026-01-01T09:10:02Z", "sessionId": "s"},
+        # same session id after --continue: two attachments 1 ms before the next pasted step
+        {"type": "attachment", "uuid": "at1", "timestamp": "2026-01-01T09:37:00.513Z", "sessionId": "s"},
+        {"type": "attachment", "uuid": "at2", "timestamp": "2026-01-01T09:37:00.513Z", "sessionId": "s"},
+        user("u2", "2026-01-01T09:37:00.514Z", "Go."),
+        assistant("a3", "2026-01-01T09:38:00Z", "m3", 1),
+    ]
+    code, result, _, _ = run_syn(tmp_path, {"main.jsonl": lines}, log=log)
+    assert code == 0 and result is not None
+    # turn 1: 9 minutes to the last assistant event; /exit: 1 second; turn 2: 1 minute (not 27 more)
+    assert result["steps"]["1"]["active_minutes"] == 10.01  # 540 s + 1 s + 59.486 s
+
+
 # ----------------------------------------------------------------------------------------------- USD
 
 def test_an_unpriced_model_gives_tokens_and_null_usd() -> None:

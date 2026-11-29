@@ -265,7 +265,8 @@ def test_two_arms_launch_at_once_with_separate_config_folders(env, monkeypatch):
     root = make_setup(env)
     pair = env.tmp / "pair"
     pair.mkdir()
-    log = env.tmp / "stub-log.jsonl"
+    recs = env.tmp / "recs"
+    recs.mkdir()
     stub = env.tmp / "pair_stub.py"
     stub.write_text(
         "import json, os, sys, time\n"
@@ -273,7 +274,8 @@ def test_two_arms_launch_at_once_with_separate_config_folders(env, monkeypatch):
         f"    print({PIN!r})\n"
         "    sys.exit(0)\n"
         "rec = {'argv': sys.argv[1:], 'cwd': os.getcwd(), 'config_dir': os.environ.get('CLAUDE_CONFIG_DIR')}\n"
-        f"open({str(log)!r}, 'a').write(json.dumps(rec) + '\\n')\n"
+        f"with open(os.path.join({str(recs)!r}, 'rec-%d.json' % os.getpid()), 'w') as fh:\n"
+        "    fh.write(json.dumps(rec))\n"
         f"open(os.path.join({str(pair)!r}, 'started-%d' % os.getpid()), 'w').close()\n"
         "end = time.time() + 20\n"
         f"while len(os.listdir({str(pair)!r})) < 2:\n"
@@ -293,7 +295,7 @@ def test_two_arms_launch_at_once_with_separate_config_folders(env, monkeypatch):
     for thread in threads:
         thread.join(timeout=90)
     assert codes == {"plain": 0, "kit": 0}
-    records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    records = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(recs.glob("rec-*.json"))]
     assert len(records) == 2
     by_config = {Path(r["config_dir"]).name: r for r in records}
     assert sorted(by_config) == sorted(["c1", "c2"]) and by_config.keys() == {config_of(root, "plain").name, config_of(root, "kit").name}
@@ -305,6 +307,37 @@ def test_two_arms_launch_at_once_with_separate_config_folders(env, monkeypatch):
     # nothing was locked or moved by the two launches: both arms are still at their first item
     assert [(i["arm"], i["step"], i["status"]) for i in state(root)["sequence"] if i["arm"] in ("plain", "kit")] == [
         ("kit", "0", "pending"), ("plain", "W", "pending"), ("kit", "W", "pending")]
+
+
+def test_effort_log_keeps_every_row_when_threads_log_at_once(env):
+    root = make_setup(env)
+    before = len(effort(root))
+    handle = br.Run(root)
+
+    def write(worker: int) -> None:
+        for n in range(25):
+            handle.log("plain", "W", "deviation", note=f"t{worker}-{n}")
+
+    threads = [threading.Thread(target=write, args=(w,)) for w in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=90)
+    rows = effort(root)
+    assert len(rows) - before == 200
+    notes = {r["note"] for r in rows if r["action"] == "deviation"}
+    assert notes >= {f"t{w}-{n}" for w in range(8) for n in range(25)}
+    assert not (root / "runlog" / "effort-log.csv.lock").exists()
+
+
+def test_effort_log_lock_that_cannot_be_taken_is_an_error(env, monkeypatch):
+    root = make_setup(env)
+    handle = br.Run(root)
+    (root / "runlog" / "effort-log.csv.lock").write_text("", encoding="utf-8")
+    ticks = iter([0.0, 100.0, 200.0])
+    monkeypatch.setattr(br.time, "monotonic", lambda: next(ticks))
+    with pytest.raises(br.BenchError, match="locked"):
+        handle.log("plain", "W", "deviation", note="x")
 
 
 def test_launch_sets_the_connector_variable_and_prints_the_flags(env, capsys):

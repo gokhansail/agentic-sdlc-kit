@@ -25,7 +25,10 @@ What it counts:
   starting with "[Request interrupted by user" is `interrupt` (the human pressing Esc; still a turn), anything else
   is `other` (a deviation, listed by hash). Host lines (`turnOrigin` host_synthetic, or text starting with
   `<task-notification>` or `<system-reminder>`) are not turns: they are counted in `auto_lines` per step and in
-  total, and they do not start, split or extend an active-time span.
+  total, and they do not start, split or extend an active-time span. Events of a session (change of `sessionId`)
+  before that session's first human turn, such as the start lines of a `--continue` session, do not extend the
+  previous turn either; tokens and USD are unaffected. An `attachment` record is not an event for active time (a
+  `--continue` keeps the session id and writes its start attachments just before the first new human turn).
 - Sub-agents by type, compactions, session starts, Edit and Write calls by actor, writes into a `memory` folder.
   Shell writes cannot be attributed.
 
@@ -68,7 +71,7 @@ TURN_TYPES = ("step", "fix", "answer", "approval", "resume")
 TOKEN_KEYS = ("input", "cache_write_5m", "cache_write_1h", "cache_write_unsplit", "cache_read", "output")
 PRICE_KEYS = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
-EVENT_TYPES = ("assistant", "user", "system", "attachment")
+EVENT_TYPES = ("assistant", "user", "system")  # an attachment is written just before the human turn it goes with (T-83)
 COMMAND_TAG_RE = re.compile(r"^\s*<command-(name|message)>")
 SLASH_RE = re.compile(r"^/[A-Za-z][\w:.-]*(\s|$)")
 MODEL_DATE_SUFFIX_RE = re.compile(r"-\d{8}$")
@@ -742,13 +745,13 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
     # human turns of the main sessions, once per uuid
     seen_uuid: set[str] = set()
     turns: list[dict[str, Any]] = []
-    events: list[dt.datetime] = []
+    raw_events: list[tuple[dt.datetime, str]] = []
     for rec in recs:
         data = rec.data
         main_user = not rec.sub and data.get("type") == "user"
         host_line = main_user and is_host_line(data, user_text(data.get("message")))
         if rec.ts is not None and data.get("type") in EVENT_TYPES and not host_line:
-            events.append(rec.ts)
+            raw_events.append((rec.ts, str(data.get("sessionId") or "")))
         if not main_user:
             continue
         uuid = data.get("uuid")
@@ -768,7 +771,13 @@ def analyse(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
         turns.append({"ts": rec.ts, "kind": kind, "ids": ids, "hash": sha256(norm_text(text).encode("utf-8")),
                       "step": step_of(windows, rec.ts), "rec": rec})
     turns.sort(key=lambda t: (t["ts"], t["rec"].rel, t["rec"].number))
-    events.sort()
+    # A session boundary is a change of sessionId. Events of a session before its first human turn (start lines of
+    # a resumed session) belong to no turn: they neither extend the previous turn nor start a span (T-83).
+    first_turn: dict[str, dt.datetime] = {}
+    for turn in turns:
+        first_turn.setdefault(str(turn["rec"].data.get("sessionId") or ""), turn["ts"])
+    events = sorted(ts for ts, session in raw_events
+                    if not session or (session in first_turn and ts >= first_turn[session]))
     for i, turn in enumerate(turns):
         nxt = turns[i + 1]["ts"] if i + 1 < len(turns) else None
         stop = len(events) if nxt is None else bisect.bisect_left(events, nxt)

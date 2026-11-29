@@ -3,7 +3,7 @@
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
 Last updated: 2026-11-29
-Now: Phase 6: T-82 one large task done 2026-11-29; DEC-090 fixes the end of phase 6 (T-83, pilot rerun, T-69, T-72); next T-83 · repository public · code written, last full run 1445 passed, 15 skipped.
+Now: Phase 6: T-82 and T-83 done 2026-11-29; next the pilot rerun in the one-task form (new root) · repository public · code written, last full run 1449 passed, 15 skipped.
 
 ## Phase
 
@@ -23,6 +23,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Done
 
+- T-83 meter resume fix and effort log lock (`developer`, Sonnet, medium, review rounds 2): attachments are not span events; stored pilot rerun step 1 active 36.41 to 9.22 minutes, step 2 3.84 minutes, USD 2.610178 unchanged; `Run.log` takes an `O_EXCL` lock (10 s, BenchError on timeout), 8 threads x 25 rows give 200 rows; two-arm test 20 of 20 alone; full suite 1449 passed, 15 skipped; approved for push 2026-11-29.
 - T-82 one large task (`developer`, Sonnet, high, review rounds 0): `bench/build/SPEC-full.md` 76 lines (`SPEC.md` plus steps 2 to 8 verbatim, 2 added sentences: a later section wins; the metronome tempo field follows the clamp rule); `texts.json` text `W` (18 ids); `tools/build_run.py` sequence pilot W, kit 0, plain W, kit W, `--arm` on every command, per-arm current item, fix prompts (3 per arm) and ceilings (min of 3 x projection and 65 USD minus pilot); launch drops `CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS` and `CLAUDE_AGENT_SDK_VERSION`; no test retired, 3 eight-step tests replaced; TL checks: reference 140 of 140 (engine 76, browser 64), arch 0; folder with `SPEC-full.md` only 0 of 140, 0 load errors; full suite 1445 passed, 15 skipped; two arms side by side tested with a stub only; approved for push 2026-11-29.
 - T-68 pilot, 8-step form, 2026-11-28: step 1 59 of 59, step 2 78 of 78 on the first try, 0 fix prompts, 2.61 USD (meter equal to the CLI state); harness browser build fixed during the run. DEC-089: one large task for both arms instead.
 - T-81 meter types interrupt markers and host lines (`developer`, Sonnet, medium, review rounds 0): 3 new tests; full suite 1434 passed, 15 skipped; pushed 2026-11-28. Permission waits stay a stated limit.
@@ -31,7 +32,6 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 - Meter on the kit arm transcripts of T-67 part 2 (on copies): D12 sub-agent check passed; Opus main 8.0% under the CLI state.
 - T-78 end-step copies the CLI cost state (`developer`, Sonnet, medium, review rounds 0): 1 line in `cmd_end_step`, 1 new test; full suite 1425 passed, 15 skipped; finding 5 closed; pushed 2026-11-28.
 - T-67 dev test part 2 (maintainer's terminal, CLI 2.1.332, no download): D7, D8 kit half, D11, D13, D15, D16 passed (about 1.29 USD); D12 partial (CLI cost state 0.1165 USD, meter 0.1031 USD); finding 3 closed; finding 5 open, finding 6 recorded only; D9 and D10 not run; records pushed 2026-11-28.
-- T-77 dev test fixes (`developer`, Sonnet, medium, review rounds 0): launch pins `--permission-mode auto` and `--effort medium`, turns off claude.ai connectors; setup disables them in the 3 config folders; meter matches the fake key placeholder; targeted 80 passed, full suite 1424 passed, 15 skipped; approved and pushed 2026-11-26.
 - T-67 dev test part 1 (maintainer's terminal, CLI 2.1.332): setup, launch refusal, separate logins, model, push to bare remote, end-step, transcripts all passed; 4 findings, 3 fixed in T-77, finding 3 (PostToolUse tip text with no hook) open for part 2.
 - T-62 build bench plan (`cto`): 549 lines, 16 sections; design review by `auditor` (5 High findings, guitar app chosen); DEC-082 and DEC-083 by the customer.
 - Phase 5 closed 2026-11-21 (DEC-081): finish plan done, G5-1 to G5-9 met, project frozen at v0.1.0.
@@ -39,7 +39,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Next
 
-- T-83 meter resume fix, then the pilot rerun (pilot arm, one task W); D9 and D10 seen in the pilot. Open from T-63: permission waits not separated (stated limit).
+- Pilot rerun in the one-task form: new root under a drive root, setup, one login in `c0`, pilot arm with text W, score with the dev test harness; D9 and D10 seen in the pilot. Open from T-63: permission waits not separated (stated limit).
 - Then T-69 build run (both arms side by side) and T-72 results page; phase 6 closes after T-72 (DEC-090).
 - Customer submits v0.1.1 to the plugin directory on 2026-11-27 (tracking tag `v0.1.1`); v0.1.1 triage waits (Open questions, plus `docs/toolchain.md` V-10).
 
