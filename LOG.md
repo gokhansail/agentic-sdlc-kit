@@ -2,6 +2,15 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-11-29 (1) - DEC-090 finish line, T-82 one large task
+
+- DEC-090: phase 6 ends after T-82, T-83, the pilot rerun, T-69 build run and T-72 results page; T-66, T-70 and T-71 dropped. Customer's word; TL recommendation.
+- T-82 [M] (`developer`, Sonnet, high; review rounds 0): `bench/build/SPEC-full.md` 76 lines (`SPEC.md` plus steps 2 to 8 verbatim, 2 added sentences: a later section wins; the metronome tempo field follows the clamp rule). `texts.json` gets text `W` (18 ids). `tools/build_run.py`: sequence pilot W, kit 0, plain W, kit W; `--arm` on every command; per-arm current item; fix prompts (3 per arm); ceilings = min of 3 x projection and 65 USD minus pilot. `launch` drops `CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS` and `CLAUDE_AGENT_SDK_VERSION`. No test retired; 3 eight-step tests replaced.
+- Process deviation (reported by the developer): one block of `tools/build_run.py` was written through a shell script once. The block is inside the contract's Files in; the scope guard does not see shell writes, so the TL checked the diff by hand.
+- TL checks: reference 140 of 140 (engine 76, browser 64), arch 0; folder with `SPEC-full.md` only 0 of 140, 0 load errors; full suite 1445 passed, 15 skipped. Two arms side by side tested with a stub only; no model run.
+- Customer approved the push 2026-11-29. Push hash not given to scribe.
+- Next: T-83 meter resume fix, then the pilot rerun in the one-task form.
+
 ## 2026-11-28 (2) - T-79 to T-81, T-68 pilot, DEC-088, DEC-089
 
 - T-79 meter reads the copied CLI cost state; T-80 arm spend = larger of meter and CLI state (DEC-088); T-81 interrupt markers and host lines typed apart. Full suite 1434 passed, 15 skipped after T-81.

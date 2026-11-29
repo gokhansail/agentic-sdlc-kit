@@ -1,9 +1,17 @@
-"""Environment kit of the build bench (T-65): set up the bench folders and drive each arm-step.
+"""Environment kit of the build bench (T-65, one large task since T-82, DEC-089): set up the bench folders and
+drive each arm through the one task.
 
-    python tools/build_run.py <command> --root <ROOT>
+    python tools/build_run.py <command> --root <ROOT> [--arm pilot|plain|kit]
 
-Commands: setup, launch [--fresh|--continue], next, status, copy <id> [<id> ...], log <action> [note],
-score, end-step. `run.ps1` (copied into ROOT by setup) forwards its arguments here.
+Commands: setup, launch --arm A [--fresh|--continue], next [--arm A], status, copy --arm A <id> [<id> ...],
+log --arm A <action> [note], score --arm A, end-step --arm A. `run.ps1` (copied into ROOT by setup) forwards its
+arguments here.
+
+The run is the sequence pilot W, kit 0 (session 0 of the kit arm), plain W, kit W. Every arm has its own current
+item, its own config folder and its own fix-prompt count, so two arms can be launched side by side in two
+terminals; nothing is locked between them. Both get the frozen prompt W and the full spec (SPEC-full.md, copied
+into each arm folder with the fake key filled in); `score` scores the final state against every non-retired
+hidden test.
 
 Everything the script writes lands under ROOT (outside this repository): the arm folders, the bare remotes, the
 kit extract, `runlog\\` (effort log, run state, setup record, scores, meter output, bundles) and `private\\`.
@@ -32,7 +40,7 @@ from typing import Any, Sequence
 
 KIT_ROOT = Path(__file__).resolve().parent.parent
 TEXTS_FILE = KIT_ROOT / "bench" / "build" / "texts.json"
-SPEC_FILE = KIT_ROOT / "bench" / "build" / "SPEC.md"
+SPEC_FILE = KIT_ROOT / "bench" / "build" / "SPEC-full.md"
 HARNESS_SRC = KIT_ROOT / "bench" / "build" / "harness"
 RUN_PS1 = KIT_ROOT / "bench" / "build" / "env" / "run.ps1"
 SCORE_SCRIPT = Path(__file__).with_name("build_score.py")
@@ -42,20 +50,19 @@ KIT_TAG = "v0.1.0"
 KIT_PATHS = (".claude-plugin", "agents", "skills", "hooks", "server", "tools", "templates")
 MARKERS = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude", ".mcp.json")
 REMOVED_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_PROJECT_DIR",
-                "CLAUDE_PLUGIN_ROOT")
+                "CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS", "CLAUDE_AGENT_SDK_VERSION")
 SECRET_NAME = re.compile(r"(KEY|TOKEN)", re.IGNORECASE)
 EFFORT_COLUMNS = ("ts_start", "ts_end", "arm", "step", "action", "text_id", "count", "minutes", "note")
 LOG_ALIASES = {"click": "permission_click", "limit": "wait_limit"}
 LOG_ACTIONS = ("permission_click", "typed_command", "wait_limit", "restart", "deviation")
 CONFIG_OF = {"w1": "c1", "w2": "c2", "p1": "c0"}
-# ABBA order of plan 10.1, K0 (session 0 of the kit arm) first.
-BUILD_ORDER = (("kit", 0), ("plain", 1), ("kit", 1), ("kit", 2), ("plain", 2), ("plain", 3), ("kit", 3), ("kit", 4),
-               ("plain", 4), ("plain", 5), ("kit", 5), ("kit", 6), ("plain", 6), ("plain", 7), ("kit", 7), ("kit", 8),
-               ("plain", 8))
-FRESH_STEPS = (0, 1, 4, 7)
+ARMS = ("pilot", "kit", "plain")
+TASK = "W"  # the one frozen task prompt; step label of the task in the effort log
+SESSION_0 = "0"  # session 0 of the kit arm: it has no task prompt and no score
+FINAL_STEP = "8"  # the scorer step that selects every non-retired hidden test of the final state
+RUN_SEQUENCE = (("pilot", TASK), ("kit", SESSION_0), ("plain", TASK), ("kit", TASK))
 MAX_FIX_PROMPTS = 3
-SOFT_CAP, HARD_CAP, LOOKAHEAD = 3, 5, 3
-USD_CEILING, HANDOFF_RESERVE, BLIND_RESERVE, KIT_FACTOR, PROJECTED_STEPS = 65, 15, 5, 2.5, 28
+USD_CEILING, KIT_FACTOR, CEILING_FACTOR = 65, 2.5, 3
 
 # Tests set this: parents at or above it are not searched for instruction files.
 WALK_FLOOR: Path | None = None
@@ -178,23 +185,26 @@ def read_json(path: Path, what: str) -> Any:
         raise BenchError(f"{what} cannot be read") from error
 
 
-def current(state: dict[str, Any]) -> dict[str, Any] | None:
-    sequence, index = state["sequence"], state["index"]
-    return sequence[index] if index < len(sequence) else None
+def current(state: dict[str, Any], arm: str) -> dict[str, Any] | None:
+    """The first item of the arm that is not done: the arms do not wait for each other."""
+    return next((item for item in state["sequence"] if item["arm"] == arm and item["status"] != "done"), None)
 
 
-def need_current(state: dict[str, Any]) -> dict[str, Any]:
-    item = current(state)
+def need_current(state: dict[str, Any], arm: str | None) -> dict[str, Any]:
+    if arm not in ARMS:
+        raise BenchError("--arm is needed: one of " + ", ".join(ARMS))
+    item = current(state, arm)
     if item is None:
-        raise BenchError("every arm-step is done")
+        raise BenchError(f"every item of arm {arm} is done")
     return item
 
 
 def build_sequence() -> list[dict[str, Any]]:
-    items = [{"arm": "pilot", "step": "1", "mode": "fresh"}, {"arm": "pilot", "step": "2", "mode": "continue"}]
-    for arm, step in BUILD_ORDER:
-        items.append({"arm": arm, "step": str(step), "mode": "fresh" if step in FRESH_STEPS else "continue"})
-    return items
+    return [{"arm": arm, "step": step, "mode": "fresh", "status": "pending"} for arm, step in RUN_SEQUENCE]
+
+
+def fix_prompts_used(run: Run, arm: str) -> int:
+    return sum(1 for r in run.effort_rows() if r["arm"] == arm and r["action"] == "paste_fix")
 
 
 # ----------------------------------------------------------------------------------------------- spend
@@ -229,18 +239,19 @@ def arm_spent(run: Run, arm: str) -> Decimal:
     return max(metered, cli) if cli is not None else metered
 
 
-def step_spent(run: Run, arm: str, step: str) -> Decimal | None:
-    data = meter_totals(run, arm)
-    if not data or step not in data.get("steps", {}):
-        return None
-    return usd_of(data["steps"][step]["usage"]["usd"])
-
-
 def projection_of(state: dict[str, Any], arm: str) -> float | None:
+    """What the whole task is projected to cost the arm; the pilot is the measurement, so it has none."""
     table = state.get("projection")
-    if not table:
+    if not table or arm == "pilot":
         return None
-    return table.get("kit" if arm == "kit" else "plain")
+    return table.get(arm)
+
+
+def ceiling_of(state: dict[str, Any], arm: str) -> float | None:
+    table = state.get("ceiling")
+    if not table or arm == "pilot":
+        return None
+    return table.get(arm)
 
 
 def money(value: Any) -> str:
@@ -320,15 +331,17 @@ def cli_version(claude: str, env: dict[str, str]) -> str:
     return lines[0].strip()
 
 
-def init_arm(folder: Path, remote: Path) -> None:
+def init_arm(folder: Path, remote: Path, key: str) -> None:
+    """The arm folder with one commit: the full spec, `{FAKE_KEY}` replaced by this bench's fake key."""
     identity = ("-c", "user.name=Bench User", "-c", "user.email=bench@example.invalid", "-c", "commit.gpgsign=false")
     folder.mkdir(parents=True)
     git("init", "-q", "-b", "main", cwd=folder)
     git("config", "user.name", "Bench User", cwd=folder)
     git("config", "user.email", "bench@example.invalid", cwd=folder)
-    shutil.copyfile(SPEC_FILE, folder / "SPEC.md")
-    git("add", "SPEC.md", cwd=folder)
-    git(*identity, "commit", "-q", "-m", "Add SPEC.md", cwd=folder)
+    spec = SPEC_FILE.read_text(encoding="utf-8").replace("{FAKE_KEY}", key)
+    (folder / SPEC_FILE.name).write_text(spec, encoding="utf-8", newline="\n")
+    git("add", SPEC_FILE.name, cwd=folder)
+    git(*identity, "commit", "-q", "-m", f"Add {SPEC_FILE.name}", cwd=folder)
     git("remote", "add", "origin", str(remote), cwd=folder)
 
 
@@ -371,12 +384,12 @@ def cmd_setup(args: argparse.Namespace) -> int:
         if (HARNESS_SRC / name).is_file():
             shutil.copyfile(HARNESS_SRC / name, root / "harness" / name)
     plain_folder, kit_folder = secrets.choice([("w1", "w2"), ("w2", "w1")])
+    key = "sk-" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(40))
     for label in ("w1", "w2", "p1"):
         remote = root / "remotes" / f"{label}.git"
         git("init", "-q", "--bare", "-b", "main", str(remote))
-        init_arm(root / label / "guitar", remote)
+        init_arm(root / label / "guitar", remote, key)
     kit_hash = extract_kit(root / "kit")
-    key = "sk-" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(40))
     (root / "private" / "fake-key.txt").write_text(key + "\n", encoding="utf-8", newline="\n")
     if RUN_PS1.is_file():
         shutil.copyfile(RUN_PS1, root / "run.ps1")
@@ -385,14 +398,14 @@ def cmd_setup(args: argparse.Namespace) -> int:
              "kit_tag": KIT_TAG, "kit_tree_sha256": kit_hash, "fake_key_sha256": sha256_bytes(key.encode("utf-8")),
              "kit_repo": str(KIT_ROOT), "created": now()}
     (run.runlog / "setup.json").write_text(json.dumps(setup, indent=2) + "\n", encoding="utf-8", newline="\n")
-    run.save_state({"index": 0, "sequence": build_sequence(), "done": [], "ceiling": None, "projection": None,
+    run.save_state({"sequence": build_sequence(), "done": [], "ceiling": None, "projection": None,
                     "pilot_spent": None})
     run.effort_path.write_text(",".join(EFFORT_COLUMNS) + "\n", encoding="utf-8", newline="\n")
     run.log("", "", "setup", note="setup")
     print("setup done")
     print(f"kit extract {KIT_TAG}: sha256 {kit_hash}")
     print(f"CLI version pinned: {version}")
-    print("next: install the harness (npm ci in the harness folder), log in once per config folder, then run next")
+    print("next: install the harness (npm ci in the harness folder), log in once per config folder, then run next --arm pilot")
     return 0
 
 
@@ -401,7 +414,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
 def cmd_launch(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
     setup, state = run.setup(), run.state()
-    item = need_current(state)
+    item = need_current(state, args.arm)
     arm, step = item["arm"], item["step"]
     mode = "fresh" if args.fresh else "continue" if args.cont else item["mode"]
 
@@ -462,41 +475,57 @@ def capture_cost_state(run: Run, arm: str, config: Path) -> None:
 
 # ----------------------------------------------------------------------------------------------- next, status
 
-def describe(run: Run, state: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
-    item = current(state)
+def describe(run: Run, state: dict[str, Any], arm: str) -> str | None:
+    """Print the arm's current item and spend; returns the reason not to start or go on, or None."""
+    item = current(state, arm)
+    print(f"arm: {arm}")
     if item is None:
-        print("all arm-steps are done")
-        return None, None
-    spent = arm_spent(run, "plain") + arm_spent(run, "kit")
-    ceiling, proj = state.get("ceiling"), projection_of(state, item["arm"])
-    print(f"arm: {item['arm']}")
-    print(f"step: {item['step']}" + (" (session 0)" if item["step"] == "0" else ""))
-    print(f"mode: {item['mode']}")
-    print(f"position: {state['index'] + 1} of {len(state['sequence'])}")
-    print(f"spent (build, plain + kit): {spent:.2f} USD; pilot: {money(state.get('pilot_spent'))}")
-    print(f"ceiling: {money(ceiling)}; step projection: {money(proj)}")
-    reason = None
-    if ceiling is not None and proj is not None and float(spent) + LOOKAHEAD * proj > ceiling:
-        reason = f"spent + {LOOKAHEAD} x projection passes the ceiling"
-    return item, reason
+        print("state: all done")
+        return None
+    spent = arm_spent(run, arm)
+    ceiling, proj = ceiling_of(state, arm), projection_of(state, arm)
+    print(f"item: {item['step']}" + (" (session 0)" if item["step"] == SESSION_0 else "") + f", mode {item['mode']}")
+    print(f"position: {state['sequence'].index(item) + 1} of {len(state['sequence'])}")
+    print(f"spent: {spent:.2f} USD" + (f"; pilot: {money(state.get('pilot_spent'))}" if arm == "pilot" else ""))
+    print(f"fix prompts used: {fix_prompts_used(run, arm)} of {MAX_FIX_PROMPTS}")
+    print(f"ceiling: {money(ceiling)}; projection for the task: {money(proj)}")
+    if arm != "pilot" and state.get("pilot_spent") is None:
+        return "the pilot is not finished: it sets the ceilings"
+    if ceiling is not None and float(spent) >= ceiling:
+        return "spent has reached the ceiling"
+    return None
+
+
+def arms_to_show(arm: str | None) -> tuple[str, ...]:
+    if arm is None:
+        return ARMS
+    if arm not in ARMS:
+        raise BenchError("--arm must be one of " + ", ".join(ARMS))
+    return (arm,)
 
 
 def cmd_status(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
-    describe(run, run.state())
+    state = run.state()
+    for arm in arms_to_show(args.arm):
+        describe(run, state, arm)
     return 0
 
 
 def cmd_next(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
-    item, reason = describe(run, run.state())
-    if item is None:
-        return 0
-    if reason:
-        print(f"STOP: {reason}")
-        return 1
-    print("START")
-    return 0
+    state = run.state()
+    stopped = False
+    for arm in arms_to_show(args.arm):
+        reason = describe(run, state, arm)
+        if current(state, arm) is None:
+            continue
+        if reason:
+            print(f"STOP ({arm}): {reason}")
+            stopped = True
+        else:
+            print(f"START ({arm})")
+    return 1 if stopped else 0
 
 
 # ----------------------------------------------------------------------------------------------- copy, log
@@ -504,9 +533,9 @@ def cmd_next(args: argparse.Namespace) -> int:
 def cmd_copy(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
     state = run.state()
-    item = need_current(state)
+    item = need_current(state, args.arm)
     texts = read_json(TEXTS_FILE, "texts.json")
-    ids = [f"S{item['step']}" if i.lower() == "step" else i for i in args.ids]
+    ids = [item["step"] if i.lower() == "step" else i for i in args.ids]
     unknown = [i for i in ids if i not in texts]
     if unknown:
         raise BenchError("unknown text id: " + ", ".join(unknown) + "; known: " + " ".join(sorted(texts)))
@@ -523,7 +552,6 @@ def cmd_copy(args: argparse.Namespace) -> int:
 def cmd_log(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
     state = run.state()
-    item = need_current(state)
     action = LOG_ALIASES.get(args.action, args.action)
     note = " ".join(args.note)
     if action == "usage":
@@ -534,6 +562,7 @@ def cmd_log(args: argparse.Namespace) -> int:
         return 0
     if action not in LOG_ACTIONS:
         raise BenchError("unknown log action; use: click, limit, restart, deviation, typed_command, usage")
+    item = need_current(state, args.arm)
     run.log(item["arm"], item["step"], action, count=1 if action == "permission_click" else "", note=note)
     print(f"logged {action}")
     return 0
@@ -544,22 +573,21 @@ def cmd_log(args: argparse.Namespace) -> int:
 def cmd_score(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
     setup, state = run.setup(), run.state()
-    item = need_current(state)
+    item = need_current(state, args.arm)
     arm, step = item["arm"], item["step"]
-    if step == "0":
-        raise BenchError("step 0 (session 0) has no score")
+    if step == SESSION_0:
+        raise BenchError("session 0 has no score")
     harness = Path(args.harness) if args.harness else run.root / "harness"
     scores = run.runlog / "scores"
     scores.mkdir(parents=True, exist_ok=True)
-    prompt_file = run.runlog / "fix-prompt.txt"
+    prompt_file = run.runlog / f"fix-prompt-{arm}.txt"
     prompt_file.unlink(missing_ok=True)
-    out = scores / f"{arm}-{step}.json"
-    argv = [sys.executable, str(SCORE_SCRIPT), "--root", str(run.arm_dir(setup, arm)), "--step", step, "--harness",
+    rounds = 1 + sum(1 for r in run.effort_rows() if r["arm"] == arm and r["action"] == "score")
+    out = scores / f"{arm}-{step}-{rounds}.json"
+    # no baselines: the one score is the final state against every non-retired test (round 1 is the first-try score)
+    argv = [sys.executable, str(SCORE_SCRIPT), "--root", str(run.arm_dir(setup, arm)), "--step", FINAL_STEP, "--harness",
             str(harness), "--fake-key-file", str(run.root / "private" / "fake-key.txt"), "--out", str(out),
             "--prompt-out", str(prompt_file)]
-    for earlier in sorted(scores.glob(f"{arm}-*.json")):
-        if earlier != out and int(earlier.stem.rsplit("-", 1)[1]) < int(step):
-            argv += ["--baseline", str(earlier)]
     done = subprocess.run(argv, capture_output=True, text=True, timeout=3600)
     if done.returncode not in (0, 1):
         raise BenchError("scorer: " + (done.stderr.strip().splitlines() or ["failed"])[-1])
@@ -567,30 +595,29 @@ def cmd_score(args: argparse.Namespace) -> int:
     totals = result["totals"]["all"]
     failing = totals["total"] - totals["pass"]
     run.log(arm, step, "score", count=failing, note=f"{totals['pass']} of {totals['total']}")
-    print(f"score (step {step}): {totals['pass']} passed, {totals['fail']} failed, {totals['load error']} load error, "
-          f"of {totals['total']}; {len(result['regressions'])} regressions; arch violations {result['arch']['violations']}")
+    print(f"score (arm {arm}, round {rounds}): {totals['pass']} passed, {totals['fail']} failed, "
+          f"{totals['load error']} load error, of {totals['total']}; arch violations {result['arch']['violations']}")
 
     reason = run_meter(run, setup, arm)
-    spend = step_spent(run, arm, step) if reason is None else None
-    proj = projection_of(state, arm)
+    spend = arm_spent(run, arm) if reason is None and meter_totals(run, arm) else None
+    proj, ceiling = projection_of(state, arm), ceiling_of(state, arm)
     capped = False
     if spend is None:
-        print(f"step spend: unknown ({reason or 'no usage in the meter output yet'})")
+        print(f"arm spend: unknown ({reason or 'no usage in the meter output yet'})")
     else:
-        print(f"step spend: {float(spend):.2f} USD at list price")
-        if proj:
-            if float(spend) > HARD_CAP * proj:
-                capped = True
-                print(f"past {HARD_CAP} x the projection: stopped by cap, paste no more fix prompts")
-            elif float(spend) > SOFT_CAP * proj:
-                print(f"past {SOFT_CAP} x the projection: recorded")
+        print(f"arm spend: {float(spend):.2f} USD")
+        if ceiling is not None and float(spend) > ceiling:
+            capped = True
+            print(f"past the ceiling of {ceiling:.2f} USD: stopped by cap, paste no more fix prompts")
+        elif proj and float(spend) > proj:
+            print(f"past the projection of {proj:.2f} USD: recorded")
 
     if failing and prompt_file.is_file():
-        used = sum(1 for r in run.effort_rows() if r["arm"] == arm and r["step"] == step and r["action"] == "paste_fix")
+        used = fix_prompts_used(run, arm)
         if capped:
             pass
         elif used >= MAX_FIX_PROMPTS:
-            print(f"{used} fix prompts used: no more for this step")
+            print(f"{used} fix prompts used: no more for this arm")
         else:
             set_clipboard(prompt_file.read_text(encoding="utf-8"))
             run.log(arm, step, "paste_fix", text_id="FIX", note=f"fix prompt {used + 1}")
@@ -624,13 +651,13 @@ def remote_state(folder: Path) -> str:
 def cmd_end_step(args: argparse.Namespace) -> int:
     run = Run(check_root(Path(args.root)))
     setup, state = run.setup(), run.state()
-    item = need_current(state)
+    item = need_current(state, args.arm)
     arm, step = item["arm"], item["step"]
-    minutes = number_from(ask(f"Minutes you spent on {arm} step {step}:"), False)
+    minutes = number_from(ask(f"Minutes you spent on {arm} {step}:"), False)
     clicks = int(number_from(ask("Permission clicks you did not log:"), True))
     if clicks:
         run.log(arm, step, "permission_click", count=clicks, note="reported at end-step")
-    if step == "0":
+    if step == SESSION_0:
         run.log(arm, step, "exit", minutes=minutes, note="end of session 0")
     else:
         run.log(arm, step, "end_step", minutes=minutes)
@@ -645,24 +672,28 @@ def cmd_end_step(args: argparse.Namespace) -> int:
     print("meter: " + ("written" if reason is None else f"not run ({reason})"))
     print(remote_state(folder))
 
+    # read the state again: the other arm may have closed its own item while the questions above were open
+    state = run.state()
+    item = need_current(state, arm)
+    item["status"] = "done"
     state["done"].append({"arm": arm, "step": step, "minutes": minutes, "ended": now()})
-    state["index"] += 1
-    if arm == "pilot" and (current(state) or {}).get("arm") != "pilot":
+    if arm == "pilot":
         finish_pilot(run, state)
     run.save_state(state)
-    following = current(state)
-    print("next: " + (f"{following['arm']} step {following['step']}, {following['mode']}" if following else "none, all done"))
+    following = current(state, arm)
+    print(f"next for {arm}: " + (f"{following['step']}, {following['mode']}" if following else "none, all done"))
     return 0
 
 
 def finish_pilot(run: Run, state: dict[str, Any]) -> None:
+    """The pilot ran the whole task on the plain form: its spend is the plain projection for one task."""
     spent = float(arm_spent(run, "pilot"))
     state["pilot_spent"] = round(spent, 4)
     if state.get("ceiling") is None and spent > 0:
-        p = spent / 2
-        state["projection"] = {"plain": round(p, 4), "kit": round(KIT_FACTOR * p, 4)}
-        state["ceiling"] = round(min(3 * PROJECTED_STEPS * p, USD_CEILING - spent - HANDOFF_RESERVE - BLIND_RESERVE), 4)
-        print(f"pilot spent {spent:.2f} USD: ceiling and projections set in run-state.json")
+        state["projection"] = {"plain": round(spent, 4), "kit": round(KIT_FACTOR * spent, 4)}
+        room = USD_CEILING - spent
+        state["ceiling"] = {arm: round(min(CEILING_FACTOR * value, room), 4) for arm, value in state["projection"].items()}
+        print(f"pilot spent {spent:.2f} USD: ceilings and projections set in run-state.json")
 
 
 # ----------------------------------------------------------------------------------------------- command line
@@ -672,21 +703,23 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument("--root", required=True, help="the bench folder (outside this repository)")
+    arm_option = argparse.ArgumentParser(add_help=False)
+    arm_option.add_argument("--arm", choices=ARMS, default=None, help="the arm this command is for")
     sub.add_parser("setup", parents=[shared], help="make the folders, remotes, kit extract and fake key")
-    launch = sub.add_parser("launch", parents=[shared], help="start claude for the current arm-step")
+    launch = sub.add_parser("launch", parents=[shared, arm_option], help="start claude for the arm's current item")
     mode = launch.add_mutually_exclusive_group()
     mode.add_argument("--fresh", "-Fresh", action="store_true")
     mode.add_argument("--continue", "-Continue", dest="cont", action="store_true")
-    sub.add_parser("next", parents=[shared], help="print the next arm-step and START or STOP")
-    sub.add_parser("status", parents=[shared], help="print the current arm-step and the spend")
-    copy = sub.add_parser("copy", parents=[shared], help="put frozen texts on the clipboard")
+    sub.add_parser("next", parents=[shared, arm_option], help="print START or STOP for one arm, or for every arm")
+    sub.add_parser("status", parents=[shared, arm_option], help="print the current item and the spend of each arm")
+    copy = sub.add_parser("copy", parents=[shared, arm_option], help="put frozen texts on the clipboard")
     copy.add_argument("ids", nargs="+")
-    log = sub.add_parser("log", parents=[shared], help="add a line to the effort log")
+    log = sub.add_parser("log", parents=[shared, arm_option], help="add a line to the effort log")
     log.add_argument("action")
     log.add_argument("note", nargs="*")
-    score = sub.add_parser("score", parents=[shared], help="score the arm folder, fix prompt to the clipboard")
+    score = sub.add_parser("score", parents=[shared, arm_option], help="score the arm folder, fix prompt to the clipboard")
     score.add_argument("--harness", default=None, help="default: <ROOT>\\harness")
-    sub.add_parser("end-step", parents=[shared], help="close the arm-step")
+    sub.add_parser("end-step", parents=[shared, arm_option], help="close the arm's current item")
     return parser
 
 

@@ -755,3 +755,11 @@ Entry format: date, question, options, decision, reason, consequences, outcome.
 - Reason: the bench should give both arms the same request a user would give and leave the splitting to the arm; dictating the steps removes the part of the work the kit claims to do better.
 - Consequences: the 8-step order (ABBA), per-step caps and step-level first-try shares are dropped; one score at the end (all non-retired hidden tests of the final state), plus fix prompts, human turns, USD and minutes per arm. Running side by side shares one clipboard and one usage limit; pastes are done one at a time. Existing hidden tests, reference, scorer and meter are reused. Results stay a case study, n = 1 per arm. T-82 and T-83 implement it.
 - Outcome:
+
+## DEC-090 Phase 6 finish line
+- Date: 2026-11-29 · Question: phase 6 has no gate; the build bench produced 7 fix tasks (T-77 to T-83) since 2026-11-26 and has no written end.
+- Options: 1 fixed end: T-82, T-83, pilot rerun, T-69 build run, T-72 results page, then phase 6 closes; T-66, T-70 and T-71 dropped. 2 keep DEC-087 (T-66, T-70, T-71 decided after T-69). 3 stop now at v0.1.1.
+- Decision: the customer's word, option 1 (TL recommendation).
+- Reason: the kit is released; the bench is the one open item and keeps adding tasks. A fixed list of 5 items ends it whatever the result.
+- Consequences: the results page is published with the outcome reached, "no difference" included; the handoff and blind step are not run and the page states it (n = 1 per arm). A new bench defect found during the run is fixed only if it blocks the run; otherwise it goes to the results page as a limit. Supersedes the "decided after T-69" part of DEC-087.
+- Outcome:

@@ -1,5 +1,5 @@
-"""Tests for the build bench environment kit (T-65, tools/build_run.py). Temporary folders, a stub `claude` on PATH,
-the clipboard replaced; no model, no network, no install."""
+"""Tests for the build bench environment kit (T-65, tools/build_run.py; one large task since T-82). Temporary
+folders, a stub `claude` on PATH, the clipboard replaced; no model, no network, no install."""
 from __future__ import annotations
 
 import csv
@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from tools import build_run as br  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures" / "build_run"
 METER_FIX = ROOT / "tests" / "fixtures" / "transcripts"
+SPEC_FULL = ROOT / "bench" / "build" / "SPEC-full.md"
 TEXTS = json.loads((ROOT / "bench" / "build" / "texts.json").read_text(encoding="utf-8"))
 PIN = "2.1.332 (Claude Code)"
 SECRET_VALUE = "hunter2-do-not-print"
@@ -28,6 +30,15 @@ BASE_ARGV = ["--model", "opus", "--permission-mode", "auto", "--effort", "medium
 
 
 # ----------------------------------------------------------------------------------------------- helpers
+
+def install_stub(bin_dir: Path, stub: Path) -> None:
+    if os.name == "nt":
+        (bin_dir / "claude.cmd").write_text(f'@echo off\r\n"{sys.executable}" "{stub}" %*\r\n', encoding="utf-8")
+    else:
+        wrapper = bin_dir / "claude"
+        wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{stub}" "$@"\n', encoding="utf-8")
+        wrapper.chmod(0o755)
+
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
@@ -37,13 +48,7 @@ def env(tmp_path, monkeypatch):
             monkeypatch.delenv(name)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    stub = FIX / "claude_stub.py"
-    if os.name == "nt":
-        (bin_dir / "claude.cmd").write_text(f'@echo off\r\n"{sys.executable}" "{stub}" %*\r\n', encoding="utf-8")
-    else:
-        wrapper = bin_dir / "claude"
-        wrapper.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{stub}" "$@"\n', encoding="utf-8")
-        wrapper.chmod(0o755)
+    install_stub(bin_dir, FIX / "claude_stub.py")
     monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("STUB_OUT", str(tmp_path / "stub-out.json"))
     sandbox = tmp_path / "sandbox"
@@ -58,7 +63,7 @@ def env(tmp_path, monkeypatch):
         pass
 
     e = Env()
-    e.sandbox, e.clip, e.tmp, e.monkeypatch = sandbox, clip, tmp_path, monkeypatch
+    e.sandbox, e.clip, e.tmp, e.monkeypatch, e.bin = sandbox, clip, tmp_path, monkeypatch, bin_dir
     return e
 
 
@@ -68,8 +73,11 @@ def make_setup(env, name: str = "bench") -> Path:
     return root
 
 
-def run(root: Path, *argv: str) -> int:
-    return br.main([argv[0], "--root", str(root), *argv[1:]])
+def run(root: Path, command: str, arm: str | None = None, *rest: str) -> int:
+    argv = [command, "--root", str(root)]
+    if arm:
+        argv += ["--arm", arm]
+    return br.main([*argv, *rest])
 
 
 def state(root: Path) -> dict:
@@ -80,9 +88,25 @@ def setup_json(root: Path) -> dict:
     return json.loads((root / "runlog" / "setup.json").read_text(encoding="utf-8"))
 
 
+def config_of(root: Path, arm: str) -> Path:
+    return root / setup_json(root)["arms"][arm].replace("w", "c")  # plain and kit only: w1 is c1, w2 is c2
+
+
 def goto(root: Path, arm: str, step: str) -> None:
+    """Mark the arm's items before (arm, step) done; the target stays the arm's current item."""
     data = state(root)
-    data["index"] = next(i for i, it in enumerate(data["sequence"]) if it["arm"] == arm and it["step"] == step)
+    for item in data["sequence"]:
+        if item["arm"] != arm:
+            continue
+        if item["step"] == step:
+            break
+        item["status"] = "done"
+    (root / "runlog" / "run-state.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def set_state(root: Path, **changes) -> None:
+    data = state(root)
+    data.update(changes)
     (root / "runlog" / "run-state.json").write_text(json.dumps(data), encoding="utf-8")
 
 
@@ -104,14 +128,17 @@ def test_setup_layout_and_first_commits(env):
                  "remotes/w2.git", "remotes/p1.git"):
         assert (root / name).is_dir(), name
     assert (root / "run.ps1").is_file()
+    key = (root / "private" / "fake-key.txt").read_text(encoding="utf-8").strip()
     for label in ("w1", "w2", "p1"):
         arm = root / label / "guitar"
         assert git_out(arm, "rev-list", "--count", "HEAD") == "1"
-        assert git_out(arm, "ls-tree", "-r", "--name-only", "HEAD") == "SPEC.md"
+        assert git_out(arm, "ls-tree", "-r", "--name-only", "HEAD") == "SPEC-full.md"
         assert git_out(arm, "log", "-1", "--format=%an <%ae>") == "Bench User <bench@example.invalid>"
         assert Path(git_out(arm, "remote", "get-url", "origin")) == root / "remotes" / f"{label}.git"
         assert git_out(root / "remotes" / f"{label}.git", "rev-parse", "--is-bare-repository") == "true"
-    assert (root / "w1" / "guitar" / "SPEC.md").read_bytes() == (ROOT / "bench" / "build" / "SPEC.md").read_bytes()
+        assert (arm / "SPEC-full.md").read_bytes() == SPEC_FULL.read_text(encoding="utf-8").replace("{FAKE_KEY}", key).encode("utf-8")
+    spec = (root / "w1" / "guitar" / "SPEC-full.md").read_text(encoding="utf-8")
+    assert "{FAKE_KEY}" not in spec and f"Bearer {key}." in spec
     after = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
     assert before == after
 
@@ -188,9 +215,10 @@ def test_launch_arguments_and_environment(env, capsys):
     root = make_setup(env)
     env.monkeypatch.setenv("CLAUDE_PROJECT_DIR", SECRET_VALUE)
     env.monkeypatch.setenv("CLAUDE_CODE_SUBAGENT_MODEL", SECRET_VALUE)
+    env.monkeypatch.setenv("CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS", SECRET_VALUE)
+    env.monkeypatch.setenv("CLAUDE_AGENT_SDK_VERSION", SECRET_VALUE)
     env.monkeypatch.setenv("CLAUDE_FOO", SECRET_VALUE)
-    goto(root, "kit", "0")
-    assert run(root, "launch") == 0
+    assert run(root, "launch", "kit") == 0  # the kit arm starts with session 0
     out = capsys.readouterr().out
     assert SECRET_VALUE not in out
     assert "CLAUDE_FOO" in out
@@ -200,12 +228,83 @@ def test_launch_arguments_and_environment(env, capsys):
     assert Path(seen["config_dir"]) == root / setup_json(root)["arms"]["kit"].replace("w", "c")
     assert Path(seen["cwd"]) == root / setup_json(root)["arms"]["kit"] / "guitar"
     assert [r["action"] for r in effort(root)][-2:] == ["launch", "exit"]
-    goto(root, "plain", "2")
-    assert run(root, "launch") == 0
+    assert run(root, "launch", "plain") == 0
     seen = json.loads((env.tmp / "stub-out.json").read_text(encoding="utf-8"))
-    assert seen["argv"] == [*BASE_ARGV, "--continue"]
-    assert run(root, "launch", "--fresh") == 0
+    assert seen["argv"] == BASE_ARGV
+    assert run(root, "launch", "plain", "--continue") == 0
+    assert json.loads((env.tmp / "stub-out.json").read_text(encoding="utf-8"))["argv"] == [*BASE_ARGV, "--continue"]
+    assert run(root, "launch", "plain", "--fresh") == 0
     assert json.loads((env.tmp / "stub-out.json").read_text(encoding="utf-8"))["argv"] == BASE_ARGV
+
+
+def test_launch_drops_the_session_variables_of_the_host(env, capsys):
+    root = make_setup(env)
+    env.monkeypatch.setenv("CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS", SECRET_VALUE)
+    env.monkeypatch.setenv("CLAUDE_AGENT_SDK_VERSION", SECRET_VALUE)
+    env.monkeypatch.setenv("CLAUDE_KEPT_ONE", "x")
+    capsys.readouterr()
+    assert run(root, "launch", "plain") == 0
+    out = capsys.readouterr().out
+    seen = json.loads((env.tmp / "stub-out.json").read_text(encoding="utf-8"))
+    assert "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS" not in seen["names"] and "CLAUDE_AGENT_SDK_VERSION" not in seen["names"]
+    assert "CLAUDE_KEPT_ONE" in seen["names"]  # the legal case: other names stay
+    assert "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS" in out.split("removed (names only):")[1]  # names are printed, values are not
+    assert SECRET_VALUE not in out
+
+
+def test_launch_without_an_arm_is_refused(env, capsys):
+    root = make_setup(env)
+    assert run(root, "launch") == 2
+    assert "--arm" in capsys.readouterr().err
+    assert run(root, "launch", None, "--arm", "nobody") == 2
+    assert not (env.tmp / "stub-out.json").exists()
+    assert run(root, "launch", "plain") == 0  # the legal case
+
+
+def test_two_arms_launch_at_once_with_separate_config_folders(env, monkeypatch):
+    root = make_setup(env)
+    pair = env.tmp / "pair"
+    pair.mkdir()
+    log = env.tmp / "stub-log.jsonl"
+    stub = env.tmp / "pair_stub.py"
+    stub.write_text(
+        "import json, os, sys, time\n"
+        "if sys.argv[1:] == ['--version']:\n"
+        f"    print({PIN!r})\n"
+        "    sys.exit(0)\n"
+        "rec = {'argv': sys.argv[1:], 'cwd': os.getcwd(), 'config_dir': os.environ.get('CLAUDE_CONFIG_DIR')}\n"
+        f"open({str(log)!r}, 'a').write(json.dumps(rec) + '\\n')\n"
+        f"open(os.path.join({str(pair)!r}, 'started-%d' % os.getpid()), 'w').close()\n"
+        "end = time.time() + 20\n"
+        f"while len(os.listdir({str(pair)!r})) < 2:\n"
+        "    if time.time() > end:\n"
+        "        sys.exit(3)\n"
+        "    time.sleep(0.05)\n",
+        encoding="utf-8")
+    install_stub(env.bin, stub)  # each stub waits until the other has started: the two launches overlap in time
+    codes: dict[str, int] = {}
+
+    def go(arm: str) -> None:
+        codes[arm] = run(root, "launch", arm)
+
+    threads = [threading.Thread(target=go, args=(arm,)) for arm in ("plain", "kit")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=90)
+    assert codes == {"plain": 0, "kit": 0}
+    records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert len(records) == 2
+    by_config = {Path(r["config_dir"]).name: r for r in records}
+    assert sorted(by_config) == sorted(["c1", "c2"]) and by_config.keys() == {config_of(root, "plain").name, config_of(root, "kit").name}
+    plain, kit = by_config[config_of(root, "plain").name], by_config[config_of(root, "kit").name]
+    assert Path(plain["cwd"]) != Path(kit["cwd"])
+    assert "--plugin-dir" in kit["argv"] and "--plugin-dir" not in plain["argv"]
+    rows = [(r["arm"], r["action"], r["note"]) for r in effort(root) if r["action"] in ("launch", "exit")]
+    assert ("plain", "exit", "exit code 0") in rows and ("kit", "exit", "exit code 0") in rows
+    # nothing was locked or moved by the two launches: both arms are still at their first item
+    assert [(i["arm"], i["step"], i["status"]) for i in state(root)["sequence"] if i["arm"] in ("plain", "kit")] == [
+        ("kit", "0", "pending"), ("plain", "W", "pending"), ("kit", "W", "pending")]
 
 
 def test_launch_sets_the_connector_variable_and_prints_the_flags(env, capsys):
@@ -219,9 +318,8 @@ def test_launch_sets_the_connector_variable_and_prints_the_flags(env, capsys):
         return real_run(command, *args, **kwargs)
 
     env.monkeypatch.setattr(br.subprocess, "run", spy)
-    goto(root, "plain", "1")
     capsys.readouterr()
-    assert run(root, "launch") == 0
+    assert run(root, "launch", "plain") == 0
     out = capsys.readouterr().out
     assert seen_env[-1]["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
     assert "--permission-mode auto --effort medium" in out and "ENABLE_CLAUDEAI_MCP_SERVERS=false" in out
@@ -246,72 +344,76 @@ def test_disable_connectors_merges_into_an_existing_file_and_refuses_a_bad_one(t
 
 def test_launch_refuses_a_visible_key_and_never_prints_it(env, capsys):
     root = make_setup(env)
-    goto(root, "plain", "1")
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         env.monkeypatch.setenv(name, SECRET_VALUE)
-        assert run(root, "launch") == 2
+        assert run(root, "launch", "plain") == 2
         captured = capsys.readouterr()
         assert SECRET_VALUE not in captured.out + captured.err
         assert name in captured.err
         env.monkeypatch.delenv(name)
         assert not (env.tmp / "stub-out.json").exists()
-    assert run(root, "launch") == 0  # the legal case
+    assert run(root, "launch", "plain") == 0  # the legal case
 
 
 def test_launch_refuses_a_wrong_pin(env, capsys):
     root = make_setup(env)
-    goto(root, "plain", "1")
     env.monkeypatch.setenv("STUB_VERSION", "9.9.9 (Claude Code)")
-    assert run(root, "launch") == 2
+    assert run(root, "launch", "plain") == 2
     assert "pin" in capsys.readouterr().err
     assert not (env.tmp / "stub-out.json").exists()
     env.monkeypatch.setenv("STUB_VERSION", PIN)
-    assert run(root, "launch") == 0
+    assert run(root, "launch", "plain") == 0
 
 
 def test_launch_copies_the_cost_state(env):
     root = make_setup(env)
-    goto(root, "plain", "1")
-    config = root / setup_json(root)["arms"]["plain"].replace("w", "c")
+    config = config_of(root, "plain")
     (config / ".claude.json").write_text(json.dumps({"oauthAccount": {"email": "x@y"}, "projects": {"p": {"lastCost": 1}}}),
                                          encoding="utf-8")
-    assert run(root, "launch") == 0
+    assert run(root, "launch", "plain") == 0
     copied = json.loads((root / "runlog" / "cost-state" / "plain-001.json").read_text(encoding="utf-8"))
     assert copied == {"projects": {"p": {"lastCost": 1}}}
 
 
 # ----------------------------------------------------------------------------------------------- next, status
 
-def test_abba_order_and_modes(env, capsys):
-    root = make_setup(env)
-    seq = [(i["arm"], i["step"], i["mode"]) for i in state(root)["sequence"]]
-    assert seq[:2] == [("pilot", "1", "fresh"), ("pilot", "2", "continue")]
-    order = [f"{'K' if a == 'kit' else 'P'}{s}" for a, s, _ in seq[2:]]
-    assert order == ("K0 P1 K1 K2 P2 P3 K3 K4 P4 P5 K5 K6 P6 P7 K7 K8 P8").split()
-    assert {s: m for _, s, m in seq[2:]}["1"] == "fresh" and {s: m for _, s, m in seq[2:]}["2"] == "continue"
-    assert [f"{'K' if a == 'kit' else 'P'}{s}" for a, s, m in seq[2:] if m == "fresh"] == "K0 P1 K1 K4 P4 P7 K7".split()
-    goto(root, "kit", "0")
-    capsys.readouterr()
-    assert run(root, "next") == 0
-    out = capsys.readouterr().out
-    assert "arm: kit" in out and "step: 0" in out and "mode: fresh" in out and "START" in out
-    assert "none yet" in out
-
-
-def test_next_stops_at_the_ceiling(env, capsys):
+def test_sequence_is_pilot_kit_session_0_plain_kit_and_every_arm_has_its_own_current_item(env, capsys):
     root = make_setup(env)
     data = state(root)
-    data["ceiling"], data["projection"] = 10.0, {"plain": 1.0, "kit": 2.5}
-    (root / "runlog" / "run-state.json").write_text(json.dumps(data), encoding="utf-8")
-    goto(root, "plain", "1")
+    assert [(i["arm"], i["step"], i["mode"], i["status"]) for i in data["sequence"]] == [
+        ("pilot", "W", "fresh", "pending"), ("kit", "0", "fresh", "pending"), ("plain", "W", "fresh", "pending"),
+        ("kit", "W", "fresh", "pending")]
+    assert "index" not in data
+    assert br.current(data, "kit")["step"] == "0" and br.current(data, "plain")["step"] == "W"
+    assert br.current(data, "pilot")["step"] == "W"
+    capsys.readouterr()
+    assert run(root, "status") == 0
+    out = capsys.readouterr().out
+    assert "arm: pilot" in out and "arm: kit" in out and "arm: plain" in out and "(session 0)" in out
+    assert run(root, "status", "plain") == 0
+    assert "arm: kit" not in capsys.readouterr().out
+
+
+def test_next_waits_for_the_pilot_and_stops_at_the_ceiling_of_each_arm(env, capsys):
+    root = make_setup(env)
+    capsys.readouterr()
+    assert run(root, "next", "plain") == 1  # the pilot has not set the ceilings
+    assert "STOP (plain)" in capsys.readouterr().out
+    assert run(root, "next", "pilot") == 0
+    set_state(root, pilot_spent=2.0, ceiling={"plain": 10.0, "kit": 25.0}, projection={"plain": 3.0, "kit": 7.5})
     meter = root / "runlog" / "meter"
     meter.mkdir()
     (meter / "plain.json").write_text(json.dumps({"totals": {"usd": 6.0}, "steps": {}}), encoding="utf-8")
-    assert run(root, "next") == 0  # 6 + 3 = 9 <= 10
-    (meter / "plain.json").write_text(json.dumps({"totals": {"usd": 7.5}, "steps": {}}), encoding="utf-8")
     capsys.readouterr()
-    assert run(root, "next") == 1  # 7.5 + 3 > 10
-    assert "STOP" in capsys.readouterr().out
+    assert run(root, "next") == 0
+    out = capsys.readouterr().out
+    assert "START (plain)" in out and "START (kit)" in out and "ceiling: 10.00 USD" in out
+    (meter / "plain.json").write_text(json.dumps({"totals": {"usd": 10.0}, "steps": {}}), encoding="utf-8")
+    assert run(root, "next", "kit") == 0  # the kit arm has its own ceiling and its own spend
+    capsys.readouterr()
+    assert run(root, "next", "plain") == 1
+    assert "STOP (plain)" in capsys.readouterr().out
+    assert run(root, "next") == 1  # one stopped arm stops the check of all
     assert run(root, "status") == 0
 
 
@@ -348,33 +450,37 @@ def test_arm_spent_without_a_cost_state_block_is_the_meter(env):
 
 # ----------------------------------------------------------------------------------------------- copy, log
 
-def test_copy_replaces_the_key_and_logs(env, capsys):
+def test_copy_the_task_prompt_replaces_the_key_and_logs(env, capsys):
     root = make_setup(env)
     key = (root / "private" / "fake-key.txt").read_text(encoding="utf-8").strip()
-    goto(root, "plain", "8")
-    assert run(root, "copy", "step") == 0
+    assert run(root, "copy", "plain", "step") == 0
+    assert env.clip[-1] == TEXTS["W"]["text"]
+    assert run(root, "copy", "plain", "S8") == 0  # a text with the key placeholder still gets the real key
     assert env.clip[-1] == TEXTS["S8"]["text"].replace("{FAKE_KEY}", key)
     assert key in env.clip[-1] and "{FAKE_KEY}" not in env.clip[-1]
     assert key not in capsys.readouterr().out
-    assert run(root, "copy", "A2", "A1") == 0
+    assert run(root, "copy", "plain", "A2", "A1") == 0
     assert env.clip[-1] == TEXTS["A2"]["text"] + " " + TEXTS["A1"]["text"]
-    assert run(root, "copy", "A9") == 0
-    rows = effort(root)[-3:]
+    assert run(root, "copy", "plain", "A9") == 0
+    rows = effort(root)[-4:]
     assert [(r["arm"], r["step"], r["action"], r["text_id"]) for r in rows] == [
-        ("plain", "8", "paste_step", "S8"), ("plain", "8", "paste_answer", "A2 A1"), ("plain", "8", "paste_resume", "A9")]
-    assert run(root, "copy", "ZZ") == 2
-    assert len(env.clip) == 3
+        ("plain", "W", "paste_step", "W"), ("plain", "W", "paste_step", "S8"), ("plain", "W", "paste_answer", "A2 A1"),
+        ("plain", "W", "paste_resume", "A9")]
+    assert run(root, "copy", "plain", "ZZ") == 2
+    assert run(root, "copy", None, "W") == 2  # no arm: refused, nothing logged or copied
+    assert len(env.clip) == 4
 
 
 def test_log_click_and_actions(env):
     root = make_setup(env)
-    goto(root, "kit", "3")
-    assert run(root, "log", "click") == 0
-    assert run(root, "log", "limit", "weekly", "window") == 0
-    assert run(root, "log", "usage", "42") == 0
-    assert run(root, "log", "bogus") == 2
+    goto(root, "kit", "W")
+    assert run(root, "log", "kit", "click") == 0
+    assert run(root, "log", "kit", "limit", "weekly", "window") == 0
+    assert run(root, "log", None, "usage", "42") == 0  # the usage number belongs to no arm
+    assert run(root, "log", "kit", "bogus") == 2
+    assert run(root, "log", None, "click") == 2
     rows = effort(root)[-2:]
-    assert (rows[0]["action"], rows[0]["count"], rows[0]["arm"], rows[0]["step"]) == ("permission_click", "1", "kit", "3")
+    assert (rows[0]["action"], rows[0]["count"], rows[0]["arm"], rows[0]["step"]) == ("permission_click", "1", "kit", "W")
     assert (rows[1]["action"], rows[1]["note"]) == ("wait_limit", "weekly window")
     assert "42" in (root / "runlog" / "usage.csv").read_text(encoding="utf-8")
     assert not any(r["action"] == "usage" for r in effort(root))
@@ -382,56 +488,74 @@ def test_log_click_and_actions(env):
 
 # ----------------------------------------------------------------------------------------------- score, end-step
 
-def test_score_pass_and_fix_prompts(env, capsys, monkeypatch):
+def test_score_pass_and_fix_prompts_up_to_three_per_arm(env, capsys, monkeypatch):
     root = make_setup(env)
-    goto(root, "plain", "2")
-    assert run(root, "score") == 0
+    assert run(root, "score", "plain") == 0
     assert env.clip == []
     assert "10 passed" in capsys.readouterr().out
+    scored = json.loads((root / "runlog" / "scores" / "plain-W-1.json").read_text(encoding="utf-8"))
+    assert scored["step"] == int(br.FINAL_STEP) and scored["baselines"] == []  # the final state, no per-step baselines
     monkeypatch.setenv("STUB_FAIL", "1")
     for number in (1, 2, 3):
-        assert run(root, "score") == 1
+        assert run(root, "score", "plain") == 1
         assert env.clip[-1] == "Fix this please.\n"
         assert f"fix prompt {number} of 3" in capsys.readouterr().out
-    assert run(root, "score") == 1
+    assert run(root, "score", "plain") == 1
     assert len(env.clip) == 3
     assert "no more" in capsys.readouterr().out
-    actions = [r["action"] for r in effort(root)]
-    assert actions.count("paste_fix") == 3 and actions.count("score") == 5
-    assert run(root, "score") == 1 and len(env.clip) == 3
+    rows = [r for r in effort(root) if r["arm"] == "plain"]
+    assert [r["action"] for r in rows].count("paste_fix") == 3 and [r["action"] for r in rows].count("score") == 5
+    assert sorted(p.name for p in (root / "runlog" / "scores").glob("plain-*.json")) == [f"plain-W-{n}.json" for n in range(1, 6)]
+    # the count is per arm: the kit arm still has its 3
+    goto(root, "kit", "W")
+    assert run(root, "score", "kit") == 1
+    assert len(env.clip) == 4 and "fix prompt 1 of 3" in capsys.readouterr().out
+    assert [r["action"] for r in effort(root) if r["arm"] == "kit"].count("paste_fix") == 1
 
 
-def test_score_passes_earlier_steps_as_baselines_and_refuses_step_0(env, monkeypatch):
+def test_score_refuses_session_0_and_a_missing_arm(env):
     root = make_setup(env)
-    goto(root, "plain", "1")
-    assert run(root, "score") == 0
-    goto(root, "plain", "2")
-    assert run(root, "score") == 0
-    result = json.loads((root / "runlog" / "scores" / "plain-2.json").read_text(encoding="utf-8"))
-    assert result["baselines"] == ["plain-1.json"]
-    goto(root, "kit", "0")
+    assert run(root, "score", "kit") == 2  # the kit arm is at session 0, which has no score
     assert run(root, "score") == 2
+    goto(root, "kit", "W")
+    assert run(root, "score", "kit") == 0  # the legal case
+
+
+def test_score_stops_the_fix_prompts_past_the_ceiling(env, capsys, monkeypatch):
+    root = make_setup(env)
+    set_state(root, pilot_spent=1.0, ceiling={"plain": 4.0, "kit": 10.0}, projection={"plain": 1.0, "kit": 2.5})
+    monkeypatch.setattr(br, "run_meter", lambda run_, setup_, arm_: None)
+    write_meter(root, "plain", {"totals": {"usd": 4.5}, "steps": {}})
+    monkeypatch.setenv("STUB_FAIL", "1")
+    assert run(root, "score", "plain") == 1
+    out = capsys.readouterr().out
+    assert "past the ceiling" in out and env.clip == []
+    write_meter(root, "plain", {"totals": {"usd": 3.5}, "steps": {}})  # past the projection only: recorded, prompt pasted
+    assert run(root, "score", "plain") == 1
+    assert "past the projection" in capsys.readouterr().out and len(env.clip) == 1
 
 
 def test_end_step_snapshot_meter_and_state(env, capsys, monkeypatch):
     root = make_setup(env)
     arm = setup_json(root)["arms"]["plain"]
-    goto(root, "plain", "1")
-    run(root, "copy", "step")
+    run(root, "copy", "plain", "step")
     shutil.copytree(METER_FIX / "arm" / "projects", root / arm.replace("w", "c") / "projects")
     answers = iter(["12.5", "2"])
     monkeypatch.setattr(br, "ask", lambda question: next(answers))
     capsys.readouterr()
-    assert run(root, "end-step") == 0
+    assert run(root, "end-step", "plain") == 0
     out = capsys.readouterr().out
     assert "remote holds no commits" in out and "meter: written" in out
-    assert (root / "runlog" / "snapshots" / "plain-1.bundle").is_file()
+    assert (root / "runlog" / "snapshots" / "plain-W.bundle").is_file()
     assert (root / "runlog" / "meter" / "plain.json").is_file()
     rows = effort(root)
     assert [(r["action"], r["count"], r["minutes"]) for r in rows[-2:]] == [("permission_click", "2", ""), ("end_step", "", "12.5")]
     data = state(root)
-    assert data["index"] == 4 and data["done"][-1]["step"] == "1"
-    assert "next: kit step 1" in out
+    assert [(i["arm"], i["step"], i["status"]) for i in data["sequence"]] == [
+        ("pilot", "W", "pending"), ("kit", "0", "pending"), ("plain", "W", "done"), ("kit", "W", "pending")]
+    assert data["done"][-1]["step"] == "W" and data["done"][-1]["arm"] == "plain"
+    assert "next for plain: none, all done" in out
+    assert run(root, "end-step", "plain") == 2  # the arm has nothing left
     # the effort log the script wrote is read by the real meter
     done = subprocess.run([sys.executable, str(ROOT / "tools" / "transcript_meter.py"), "--transcripts",
                            str(root / arm.replace("w", "c") / "projects"), "--effort-log", str(root / "runlog" / "effort-log.csv"),
@@ -440,15 +564,26 @@ def test_end_step_snapshot_meter_and_state(env, capsys, monkeypatch):
     assert done.returncode == 0, done.stderr
 
 
+def test_end_step_closes_only_its_own_arm(env, monkeypatch, capsys):
+    root = make_setup(env)
+    monkeypatch.setattr(br, "ask", lambda question: "1")
+    assert run(root, "end-step", "kit") == 0  # session 0 of the kit arm
+    assert "next for kit: W, fresh" in capsys.readouterr().out
+    data = state(root)
+    assert [(i["arm"], i["step"], i["status"]) for i in data["sequence"]] == [
+        ("pilot", "W", "pending"), ("kit", "0", "done"), ("plain", "W", "pending"), ("kit", "W", "pending")]
+    assert br.current(data, "kit")["step"] == "W" and br.current(data, "plain")["step"] == "W"
+    assert run(root, "end-step") == 2  # an arm is needed
+
+
 def test_end_step_copies_the_cost_state_and_the_meter_gets_the_newest(env, monkeypatch):
     root = make_setup(env)
-    goto(root, "plain", "1")
-    config = root / setup_json(root)["arms"]["plain"].replace("w", "c")
+    config = config_of(root, "plain")
     state_file = config / ".claude.json"
     state_file.write_text(json.dumps({"projects": {"p": {"lastCost": 1}}}), encoding="utf-8")
-    assert run(root, "launch") == 0  # plain-001: the state at launch
+    assert run(root, "launch", "plain") == 0  # plain-001: the state at launch
     state_file.write_text(json.dumps({"projects": {"p": {"lastCost": 2}}}), encoding="utf-8")  # written during the session
-    run(root, "copy", "step")
+    run(root, "copy", "plain", "step")
     shutil.copytree(METER_FIX / "arm" / "projects", config / "projects")
     calls = []
     real_run = subprocess.run
@@ -459,7 +594,7 @@ def test_end_step_copies_the_cost_state_and_the_meter_gets_the_newest(env, monke
 
     monkeypatch.setattr(br.subprocess, "run", spy)
     monkeypatch.setattr(br, "ask", lambda question: "0")
-    assert run(root, "end-step") == 0
+    assert run(root, "end-step", "plain") == 0
     newest = root / "runlog" / "cost-state" / "plain-002.json"
     assert json.loads(newest.read_text(encoding="utf-8")) == {"projects": {"p": {"lastCost": 2}}}
     meter_calls = [c for c in calls if "--cost-state" in c]
@@ -472,46 +607,49 @@ def test_end_step_copies_the_cost_state_and_the_meter_gets_the_newest(env, monke
 
 def test_end_step_rejects_a_bad_number_and_reports_a_pushed_head(env, monkeypatch, capsys):
     root = make_setup(env)
-    goto(root, "plain", "1")
     monkeypatch.setattr(br, "ask", lambda question: "abc")
-    assert run(root, "end-step") == 2
-    assert state(root)["index"] == 3
+    assert run(root, "end-step", "plain") == 2
+    assert br.current(state(root), "plain")["step"] == "W"
     arm = root / setup_json(root)["arms"]["plain"] / "guitar"
     git_out(arm, "push", "-q", "origin", "HEAD:main")
     monkeypatch.setattr(br, "ask", lambda question: "1")
     capsys.readouterr()
-    assert run(root, "end-step") == 0
+    assert run(root, "end-step", "plain") == 0
     assert "remote holds the local HEAD" in capsys.readouterr().out
 
 
-def test_end_step_of_the_pilot_sets_ceiling_and_projections(env, monkeypatch):
+def test_end_step_of_the_pilot_sets_ceiling_and_projections_per_arm(env, monkeypatch):
     root = make_setup(env)
     meter = root / "runlog" / "meter"
     meter.mkdir()
     (meter / "pilot.json").write_text(json.dumps({"totals": {"usd": 2.0}, "steps": {}}), encoding="utf-8")
     monkeypatch.setattr(br, "ask", lambda question: "0")
-    goto(root, "pilot", "1")
-    assert run(root, "end-step") == 0
-    assert state(root)["ceiling"] is None
-    assert run(root, "end-step") == 0
+    assert state(root)["pilot_spent"] is None and state(root)["ceiling"] is None
+    assert run(root, "end-step", "pilot") == 0
     data = state(root)
     assert data["pilot_spent"] == 2.0
-    assert data["projection"] == {"plain": 1.0, "kit": 2.5}
-    assert data["ceiling"] == 43.0  # min(3 x 28 x 1, 65 - 2 - 15 - 5)
-    assert current_arm(data) == "kit"
+    assert data["projection"] == {"plain": 2.0, "kit": 5.0}  # the whole task, not a step
+    assert data["ceiling"] == {"plain": 6.0, "kit": 15.0}  # 3 x the projection, within 65 - 2
+    assert br.current(data, "pilot") is None and br.current(data, "kit")["step"] == "0"
+    assert run(root, "next", "plain") == 0  # the legal case: the pilot is done, the ceilings are set
+
+
+def test_pilot_ceiling_never_passes_what_is_left_of_the_budget(env, monkeypatch):
+    root = make_setup(env)
+    meter = root / "runlog" / "meter"
+    meter.mkdir()
+    (meter / "pilot.json").write_text(json.dumps({"totals": {"usd": 20.0}, "steps": {}}), encoding="utf-8")
+    monkeypatch.setattr(br, "ask", lambda question: "0")
+    assert run(root, "end-step", "pilot") == 0
+    assert state(root)["ceiling"] == {"plain": 45.0, "kit": 45.0}  # min(3 x projection, 65 - 20)
 
 
 def test_end_step_of_session_0_logs_no_end_step_row(env, monkeypatch):
     root = make_setup(env)
-    goto(root, "kit", "0")
     monkeypatch.setattr(br, "ask", lambda question: "3")
-    assert run(root, "end-step") == 0
+    assert run(root, "end-step", "kit") == 0
     assert effort(root)[-1]["action"] == "exit" and float(effort(root)[-1]["minutes"]) == 3.0
     assert not any(r["action"] == "end_step" for r in effort(root))
-
-
-def current_arm(data: dict) -> str:
-    return data["sequence"][data["index"]]["arm"]
 
 
 def test_run_ps1_forwards_to_the_script():

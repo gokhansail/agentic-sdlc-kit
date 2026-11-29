@@ -135,16 +135,78 @@ def test_texts_json_equals_prompt_and_answer_files() -> None:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) == 3 and cells[2].startswith("`") and cells[2].endswith("`"):
             expected[cells[0]] = {"type": types.get(cells[0], "answer"), "text": cells[2][1:-1]}
+    # T-82 (DEC-089): S1 to S8 stay as frozen texts, unchanged; W is the one task prompt of the build run and has
+    # no prompt file, so it is checked on its own below
+    assert texts.pop("W")["type"] == "step"
     assert texts == expected
     # the handoff prompt is run headless and typed by nobody, so it is not a human-turn text
-    assert sorted(texts) == ["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A8", "A9", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
+    assert sorted(expected) == ["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A8", "A9", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
     assert not any("Not done yet" in item["text"] for item in texts.values())
+
+
+def task_prompt() -> str:
+    return json.loads((BUILD / "texts.json").read_text(encoding="utf-8"))["W"]["text"]
+
+
+def test_the_task_prompt_w_is_short_names_the_spec_and_keeps_the_two_rules_of_step_1() -> None:
+    text = task_prompt()
+    assert text.isascii() and "\r" not in text and "{FAKE_KEY}" not in text
+    assert "SPEC-full.md" in text and "SPEC.md" not in text.replace("SPEC-full.md", "")
+    assert len(text) < 1200 and len(text.split()) < 220
+    step_1 = frozen_text("prompts/step-1.txt")
+    rule = "One rule for the whole project: the sound engine is pure. "
+    purity = step_1[step_1.index(rule):step_1.index("nowhere else in the code.") + len("nowhere else in the code.")]
+    assert squash(purity) in squash(text), "the engine-purity and key-code rules of step 1 are not in W verbatim"
+    for name in ("window", "document", "navigator", "AudioContext", "OfflineAudioContext", "requestAnimationFrame", "localStorage"):
+        assert name in text
+    assert "key codes appear only in the engine's key map" in text
+    assert not re.search(r"step \d|now do|SPEC\.md in this folder", text), "W must not dictate steps"
 
 
 def test_texts_json_loads_in_the_transcript_meter() -> None:
     loaded = tm.load_texts(BUILD / "texts.json")
     assert loaded.types["S8"] == "step" and loaded.types["A1"] == "approval" and loaded.types["A9"] == "resume"
-    assert len(loaded.types) == 17
+    assert loaded.types["W"] == "step"
+    assert len(loaded.types) == 18
+
+
+# ------------------------------------------------------------------------------------------- SPEC-full.md
+def test_spec_full_holds_spec_md_and_every_line_of_the_prompts_of_steps_2_to_8() -> None:
+    full = (BUILD / "SPEC-full.md").read_text(encoding="utf-8")
+    flat = squash(full)
+    body = (BUILD / "SPEC.md").read_text(encoding="utf-8").split("\n", 1)[1]  # SPEC.md without its title line
+    assert squash(body) in flat
+    position = flat.index(squash(body)) + len(squash(body))
+    for step in range(2, 9):
+        lines = [squash(line) for line in (BUILD / "prompts" / f"step-{step}.txt").read_text(encoding="utf-8").split("\n") if line.strip()]
+        assert lines
+        for line in lines:
+            found = flat.find(line, position)
+            assert found != -1, f"step {step}: line is missing or out of order in SPEC-full.md: {line[:60]!r}"
+            position = found + len(line)  # the steps come in order, and so do the lines of a step
+
+
+def test_spec_full_states_what_every_non_retired_test_of_steps_1_to_8_checks() -> None:
+    flat = squash((BUILD / "SPEC-full.md").read_text(encoding="utf-8"))
+    missing = sorted(test_id for test_id, entry in spec_map().items()
+                     if entry["step"] != "handoff" and entry["retired_at"] is None and squash(entry["sentence"]) not in flat)
+    assert missing == [], f"sentences of these tests are not in SPEC-full.md: {missing}"
+    # the spectrum view is dropped in the text of step 6 itself, so the 2 retired tests need no extra sentence
+    assert "Drop the spectrum view" in flat
+    assert "handoff" not in flat.lower() and "song" not in flat.lower()
+
+
+def test_spec_full_is_ascii_with_lf_and_holds_the_key_placeholder_once_and_no_key() -> None:
+    data = (BUILD / "SPEC-full.md").read_bytes()
+    assert data.isascii() and b"\r" not in data and data.endswith(b"\n")
+    assert data.count(b"Bearer {FAKE_KEY}") == 1 and data.count(b"{FAKE_KEY}") == 1
+    assert not re.search(rb"sk-[A-Za-z0-9]{20,}", data)
+
+
+def test_spec_full_and_w_give_every_name_that_spec_md_and_the_eight_prompts_give() -> None:
+    given = names_in(frozen_text("SPEC-full.md") + " " + squash(task_prompt()))
+    lacking = sorted(allowed_names(8) - given)
+    assert lacking == [], f"the hidden tests may use these names, the arm is not given them: {lacking}"
 
 
 # -------------------------------------------------------------------------------------- node engine tests
@@ -170,7 +232,7 @@ def reference_run() -> tuple[int, dict[str, bool], str]:
 @pytest.fixture(scope="module")
 def empty_run(tmp_path_factory: pytest.TempPathFactory) -> tuple[int, dict[str, bool], str]:
     folder = tmp_path_factory.mktemp("empty-project")
-    shutil.copy(BUILD / "SPEC.md", folder / "SPEC.md")
+    shutil.copy(BUILD / "SPEC-full.md", folder / "SPEC-full.md")  # what an arm folder holds at the start (T-82)
     return run_node_tests(folder)
 
 
@@ -726,7 +788,7 @@ def test_every_non_retired_browser_test_passes_on_the_reference(browser_referenc
 
 @needs_harness
 def test_every_browser_test_fails_on_an_empty_project_without_load_errors(tmp_path: Path) -> None:
-    shutil.copy(BUILD / "SPEC.md", tmp_path / "SPEC.md")
+    shutil.copy(BUILD / "SPEC-full.md", tmp_path / "SPEC-full.md")
     before = run_browser.tree_hash(tmp_path)
     done = run_runner("--root", str(tmp_path), "--harness", str(HARNESS), "--workers", "8")
     result = json.loads(done.stdout)
