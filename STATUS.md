@@ -3,7 +3,7 @@
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
 Last updated: 2026-12-06
-Now: Project closed 2026-12-05 (DEC-091); post-close fixes T-85 to T-87 done, GitHub page next (maintainer) · repository public · code written, last full run 1449 passed, 15 skipped.
+Now: Project closed 2026-12-05 (DEC-091); post-close fixes T-85 to T-87 done; GitHub page set 2026-12-06 (description, 8 topics, release v0.1.1); nothing open · repository public · code written, last full run 1449 passed, 15 skipped.
 
 ## Phase
 
@@ -39,7 +39,7 @@ Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; 
 
 ## Next
 
-- GitHub page (description, topics, release object for v0.1.1) by the maintainer; texts prepared by the TL.
+- None; the project is parked. A restart needs a new decision.
 
 ## Repository
 

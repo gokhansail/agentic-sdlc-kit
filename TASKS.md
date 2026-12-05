@@ -3,7 +3,7 @@
 Written by the Technical Lead. Each task is a contract of at most 15 lines: goal, files to touch and not to touch, acceptance, tests, tag. Tags: [E] easy (one file, no behaviour change), [M] medium, [H] hard. A phase gate that is still `[ ]` blocks the next phase. Decisions are in `DECISIONS.md`.
 
 ## NOW NEXT
-Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). T-86 README top section and T-87 retrospective done 2026-12-06; `auditor-mini` CONDITIONAL ACCEPT, 2 fixes and 3 notes applied. Next: the GitHub page (description, topics, release object), by the maintainer. The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
+Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). T-86 README top section and T-87 retrospective done 2026-12-06; `auditor-mini` CONDITIONAL ACCEPT, 2 fixes and 3 notes applied. GitHub page set by the maintainer 2026-12-06 (description, 8 topics, release object v0.1.1), read back through the GitHub API. Next: none. The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
 
 ## Phases
 
