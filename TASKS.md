@@ -3,7 +3,7 @@
 Written by the Technical Lead. Each task is a contract of at most 15 lines: goal, files to touch and not to touch, acceptance, tests, tag. Tags: [E] easy (one file, no behaviour change), [M] medium, [H] hard. A phase gate that is still `[ ]` blocks the next phase. Decisions are in `DECISIONS.md`.
 
 ## NOW NEXT
-Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). Next: README top section and a retrospective page, then a re-verify, then the GitHub page (maintainer). The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
+Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). T-86 README top section and T-87 retrospective done 2026-12-06; `auditor-mini` CONDITIONAL ACCEPT, 2 fixes and 3 notes applied. Next: the GitHub page (description, topics, release object), by the maintainer. The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
 
 ## Phases
 
@@ -1185,6 +1185,19 @@ Order: plan, build the tools, dev test, pilot, freeze, run, handoff, blind step,
 - Acceptance: a shallow clone without tags fails the 34 tests and the new checkout setting passes them (TL check); full suite green; every README number traced to a record; banned-word list clean.
 - Customer test: read the README diff; after push, the hosted run is green.
 - Result 2026-12-06: part a 2 lines (`fetch-depth: 0`); tagless shallow clone 34 failed, tagged clone 36 passed; part b round 1 accepted; full suite 1449 passed, 15 skipped; push approved.
+
+### [x] T-86 [M] README top section for a first reader
+- Goal: a first reader sees in one screen what the kit is, 3 findings with numbers, one real contract and the task loop.
+- Who: `tech-writer`, Sonnet, at most 2 rounds.
+- Content: what it is in 2 sentences; 3 numbered findings (bench no difference at 3.30 times the tokens; guard saw 1 of 23 shell-written files; Haiku 32 of 40 to 40 of 40 when the prompt names the server tools); one real contract from `TASKS.md`, quoted as written; a mermaid diagram of the task loop; "Who did what" as 3 plain sentences; no task or decision IDs in README prose outside the example and the limits.
+- Files in: `README.md`. Files out: everything else.
+- Acceptance: every number traced to a source line; no limit removed; banned-word list clean; the diagram renders on GitHub.
+- Customer test: read the README on GitHub after push.
+
+### [x] T-87 [E] Retrospective page in the maintainer's voice
+- Goal: `docs/retrospective.md`, 30 to 40 lines, first person (the maintainer), what would be done differently; linked from the README top. The customer approved the 6 points and the first person on 2026-12-06.
+- Who: `tech-writer`, Sonnet, at most 2 rounds. Files in: `docs/retrospective.md` (new), `README.md` (one link line). Files out: everything else.
+- Acceptance: each point names its record source; no claim beyond the records; banned-word list clean.
 
 ### Headlines (contracts when each starts)
 - T-63 [H] Transcript meter (`developer`): read-only script over Claude Code transcript JSONL; dedupe by message id; tokens and USD per arm, model and step; active minutes; human turns by type (frozen texts matched verbatim); check against the CLI cost total in the dev test.

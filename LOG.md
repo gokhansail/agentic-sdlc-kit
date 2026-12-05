@@ -2,6 +2,15 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-12-06 (2) - T-86 README top section, T-87 retrospective, re-verify
+
+- Source: the second sitting planned after T-85 (see the entry below): a README top section, a retrospective page, then a re-verify by `auditor-mini`. The customer approved both texts.
+- T-86 [M] (`tech-writer`, Sonnet, review rounds 2): README top section with a 2-sentence description of the kit, "What was found" with 3 numbered findings, "How a task runs" with a mermaid flowchart and a real task contract (T-30b) quoted byte for byte, and "Who did what" in 3 sentences. IDs in README prose cut from 10 to 5. Round 2 replaced an opaque example contract.
+- T-87 [E] (`tech-writer`, Sonnet, review rounds 2): `docs/retrospective.md`, 6 points in the maintainer's first person. Round 2 made authorship exact: agents wrote code and rule text; the maintainer decided.
+- Re-verify by `auditor-mini` (`audits/2026-12-06_post-close-reverify.md`): F1, F3, F4, F5 and F7 CLOSED; F6 PARTIAL; CONDITIONAL ACCEPT. Fix round (`tech-writer`): 2 retrospective lines (rule authorship, rehearsal not the first trial), README eval finding narrowed to the record (both reworded prompts gave 40 of 40, one names the tools), example note, IDs sentence. TL checked each fix against its source. NOW NEXT measured at 7,565 characters at 617e93f, 339 now.
+- Customer approved the push 2026-12-06. Push hash not given to scribe. Hosted CI and the diagram were checked by the TL after the push; no result is recorded here.
+- Next: GitHub page (description, topics, release object for v0.1.1) by the maintainer; texts prepared by the TL.
+
 ## 2026-12-06 (1) - T-85 hosted CI and stale README lines
 
 - Source: a private review of the repository as a reader sees it, by the TL on 2026-12-06 (not committed). The TL wrote the T-85 contract, cut NOW NEXT in `TASKS.md` to the closing state, and wrote a `LESSONS.md` entry on the hosted CI that nobody had read.

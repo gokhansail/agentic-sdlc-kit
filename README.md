@@ -1,32 +1,50 @@
 # agentic-sdlc-kit
 
-A Claude Code plugin and a written method for running software work with several AI agents. The method has fixed roles, a written task contract for each task, a review of every diff, records in plain files, and an independent audit at phase gates.
-
-One maintainer ran the work. The text, the code and the bench tasks were written by AI agents under this process. The repository is built with its own process, and its task, decision, audit and log records are in the repository.
+A Claude Code plugin and a written method for running software work with several AI agents. The method has fixed roles, a written task contract for each task, a review of every diff, records in plain files, and an independent audit at phase gates. The kit was measured against a plain prompt on the same tasks.
 
 Status: version 0.1.1, experimental. The project was closed on 2026-12-05 and is not maintained. The plugin was used on 2 real projects and measured on 2 synthetic projects, the bench sandbox and the eval repository. The limits are listed below.
 
+## What was found
+
+1. Bench: no difference in task results. On 6 tasks in one synthetic project, a plain prompt and the kit both passed 18 of 18 runs, by hidden tests. The kit cost 3.30 times the tokens and 2.42 times the time (2.51 times in USD). The tasks were too easy to separate the arms: the pilot of 4 runs before the scored runs had already shown both at 100%. The bench rule was written before the first scored run. The kit also did not reduce out-of-scope writes: 2 of 18 runs had a file outside the allowed list in each arm, the same file, on the same task.
+2. Scope guard: in the second real trial it saw 1 of 23 files the developer role wrote. It sees only Edit and Write calls, and the rest went through the shell. The working-tree check at review (`/sdlc-lead:review`) is the step that catches them.
+3. Server eval: Haiku with the default prompt answered 32 of 40 scope questions correctly with the server. All 8 wrong runs made no server call. With either of two reworded prompts, one of which names the server tools, the result was 40 of 40, with a server call in every run.
+
+The maintainer's retrospective, what would be done differently, is in `docs/retrospective.md`.
+
+A next bench needs harder tasks, chosen by a pilot before the set is frozen. Full tables and limits: `docs/bench-results.md`.
+
+## How a task runs
+
+```mermaid
+flowchart TD
+    A[Customer go-ahead] --> B[Lead writes the contract]
+    B --> C[Developer agent implements]
+    C --> D[Scope guard checks each file write against the contract]
+    D --> E[Lead reviews the diff, at most 2 rounds]
+    E --> F[Customer approves]
+    F --> G[Commit and push through the pre-push guard]
+    G -.-> H[At a phase gate: auditor gives a verdict]
+    H -.-> I[Second auditor re-verifies the fixes]
+```
+
+This is a real contract from this repository's task record. The kit's own commands had written through the shell, past the scope guard; this task moved them to the file tools.
+
+```
+### [x] T-30b [E] `init` and `contract` write through the file tools (`developer`, Haiku)
+- Goal: the kit's own commands pass the scope guard's hook instead of writing through Bash, which P-33 found (DEC-038). Text only: no script changes.
+- Rule: `skills/init/SKILL.md` lists `Write` in `allowed-tools`; `skills/contract/SKILL.md` lists `Write` and `Edit`. Each write step says to use that tool and never a shell command. The `close` step of `contract` keeps its shell delete, because no file tool deletes. The question before a write or delete stays.
+- Files in: `skills/init/SKILL.md`, `skills/contract/SKILL.md`, `tests/test_skills.py`, one `CHANGELOG.md` line.
+- Files out: everything else, incl. `skills/status/`, `skills/review/`, `skills/install-hooks/`, `tools/`, `templates/`, `docs/`, `PLAYBOOK.md`, `evidence/`, `EVIDENCE.md`.
+- Acceptance: the run log shows `Write` for `.sdlc/project.md`, `Write` for `.sdlc/active-contract.md`, `Write` or `Edit` for the tasks record, and no Bash command writing any of them. `check-contract` still reports the contract. Guard exit 0 over the changed files.
+(Result, Size, Limits, Tests, Design reference, Flag and Customer test lines left out here.)
+```
+
 ## Who did what
 
-The maintainer set the rules, the roles and the gates, ran the trials on their own projects and in their own terminal, and approved every task before it was committed. Other points from the records:
-- After a small test looked bad for the kit, the maintainer asked for a large rebuild task, and the rule for it was fixed before any run on it (DEC-070, DEC-078).
-- The maintainer asked why a limit in a contract had no reason behind it. The limit was removed and the lesson is in `LESSONS.md`.
-- The maintainer commissioned two external read-only reviews. Their 35 items (36 rows) are in `docs/review-items.md`, with the decision or task that covers each. For 12 rows no record names the item.
-- The maintainer decided against the lead's recommendation, for example on the eval login (DEC-054) and on the non-game trial project, where the lead first proposed another candidate (DEC-067).
+The maintainer set the rules, the roles and the gates, ran the trials on their own projects and approved every task before it was committed. AI agents wrote the code, the tests and the text under this process. The maintainer decided against the lead's recommendation on the eval login and on the choice of the non-game trial project, and asked for the large rebuild bench task, with its rule written before any run.
 
-## Result
-
-On 6 tasks in one synthetic project, a plain prompt and the kit both passed 18 of 18 runs, by hidden tests. The bench rule was written before the first scored run. By that rule the result is "no difference".
-
-No difference in task results on this set; the kit cost 3.30 times the tokens and 2.42 times the time (2.51 times in USD).
-
-The kit did not reduce out-of-scope writes on this set. 2 of 18 runs had a file outside the task's allowed list in each arm, the same file, on the same task. What the kit adds is a written contract and records for each task, at that cost.
-
-The main limit: the scope guard sees only Edit and Write calls. In the second real trial it saw 1 of 23 files that the developer role wrote. The rest went through the shell.
-
-What was learned. The pilot of 4 runs before the scored runs had already shown both arms at 100%, so this set could not separate them. A next bench needs harder tasks, chosen by a pilot before the set is frozen. The scope guard missed shell writes, so the working-tree check at review (`/sdlc-lead:review`) is the step that catches them, not the file-tool hook.
-
-Full tables and limits: `docs/bench-results.md`.
+The maintainer also commissioned two external read-only reviews. Their 35 items are in `docs/review-items.md`, and for 12 rows no record names the item.
 
 ## What it ships
 
@@ -96,7 +114,7 @@ Two real-project trials. The first ran on a game project (`docs/dogfood-1.md`): 
 
 ## Build bench (built, not run)
 
-A second bench was built to test the kit on a larger job. Both arms, a plain prompt and the kit, build the same browser guitar app. Hidden engine tests and hidden browser tests score the result against a reference app that the arms never see. The one-task form has 140 hidden tests, 76 for the engine and 64 for the browser. The reference app passes 140 of 140, and a folder with only the spec passes 0 of 140. A pilot ran the plain arm only, in 8 dictated steps. Steps 1 and 2 passed 59 of 59 and 78 of 78 hidden tests on the first try, and the pilot cost 2.61 USD. Dictated steps do the task splitting that the kit is meant to do, so the design changed to one large task for both arms. The project was closed on 2026-12-05, before the rerun pilot in that form (DEC-091). The bench has no kit-against-plain result, and nothing in this README rests on it. The code is in `bench/build/`, `tools/build_run.py`, `tools/build_score.py` and `tools/transcript_meter.py`. A full run would need one login per arm in the maintainer's terminal, a Node and Playwright harness, and a cost ceiling of 65 USD.
+A second bench was built to test the kit on a larger job. Both arms, a plain prompt and the kit, build the same browser guitar app. Hidden engine tests and hidden browser tests score the result against a reference app that the arms never see. The one-task form has 140 hidden tests, 76 for the engine and 64 for the browser. The reference app passes 140 of 140, and a folder with only the spec passes 0 of 140. A pilot ran the plain arm only, in 8 dictated steps. Steps 1 and 2 passed 59 of 59 and 78 of 78 hidden tests on the first try, and the pilot cost 2.61 USD. Dictated steps do the task splitting that the kit is meant to do, so the design changed to one large task for both arms. The project was closed on 2026-12-05, before the rerun pilot in that form. The bench has no kit-against-plain result, and nothing in this README rests on it. The code is in `bench/build/`, `tools/build_run.py`, `tools/build_score.py` and `tools/transcript_meter.py`. A full run would need one login per arm in the maintainer's terminal, a Node and Playwright harness, and a cost ceiling of 65 USD.
 
 ## Limits
 
@@ -129,7 +147,7 @@ A second bench was built to test the kit on a larger job. Both arms, a plain pro
 | `TASKS.md`, `DECISIONS.md`, `LOG.md`, `STATUS.md`, `LESSONS.md`, `CHANGELOG.md` | the kit's own records: tasks, decisions with reasons, what happened, current state, lessons, changes per version |
 | `audits/`, `cto/` | audit reports and CTO plans |
 
-The records are kept as the kit was built. They use task and decision IDs; the other documents use words.
+The records are kept as the kit was built. They use task and decision IDs; the other documents use words, except where a limit or a result points to its record.
 
 ## Tests and license
 

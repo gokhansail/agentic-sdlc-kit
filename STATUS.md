@@ -3,7 +3,7 @@
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
 Last updated: 2026-12-06
-Now: Project closed 2026-12-05 (DEC-091); post-close fixes: T-85 done, README top section next · repository public · code written, last full run 1449 passed, 15 skipped.
+Now: Project closed 2026-12-05 (DEC-091); post-close fixes T-85 to T-87 done, GitHub page next (maintainer) · repository public · code written, last full run 1449 passed, 15 skipped.
 
 ## Phase
 
@@ -23,6 +23,7 @@ Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; 
 
 ## Done
 
+- T-86 README top section (`tech-writer`, Sonnet, review rounds 2) and T-87 `docs/retrospective.md` (`tech-writer`, Sonnet, review rounds 2, 6 points in the maintainer's first person); re-verify `auditor-mini` (`audits/2026-12-06_post-close-reverify.md`): F1, F3, F4, F5, F7 CLOSED, F6 PARTIAL, CONDITIONAL ACCEPT; fix round checked by the TL; NOW NEXT 7,565 characters at 617e93f, 339 now; approved for push 2026-12-06.
 - T-85 post-close fixes (`developer`, Haiku, review rounds 0; `tech-writer`, Sonnet, review round 1 of 2): hosted CI checkout `fetch-depth: 0` (tagless shallow clone 34 failed, clone with tags 36 passed); README status line, plugin command name, 3 limit lines and G5-F6 status in `docs/security.md` corrected; README build bench section (built, not run); full suite 1449 passed, 15 skipped; approved for push 2026-12-06.
 - DEC-091 project closed 2026-12-05 at the customer's word: phase 6 closed, build bench stopped before the pilot rerun; T-69 and T-72 dropped; no results page; no kit-against-plain result (n = 0); parked at v0.1.1 plus unreleased build bench tools on `main`; no new tag.
 - T-83 meter resume fix and effort log lock (`developer`, Sonnet, medium, review rounds 2): attachments are not span events; stored pilot rerun step 1 active 36.41 to 9.22 minutes, step 2 3.84 minutes, USD 2.610178 unchanged; `Run.log` takes an `O_EXCL` lock (10 s, BenchError on timeout), 8 threads x 25 rows give 200 rows; two-arm test 20 of 20 alone; full suite 1449 passed, 15 skipped; approved for push 2026-11-29.
@@ -35,12 +36,10 @@ Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; 
 - T-78 end-step copies the CLI cost state (`developer`, Sonnet, medium, review rounds 0): 1 line in `cmd_end_step`, 1 new test; full suite 1425 passed, 15 skipped; finding 5 closed; pushed 2026-11-28.
 - T-67 dev test part 2 (maintainer's terminal, CLI 2.1.332, no download): D7, D8 kit half, D11, D13, D15, D16 passed (about 1.29 USD); D12 partial (CLI cost state 0.1165 USD, meter 0.1031 USD); finding 3 closed; finding 5 open, finding 6 recorded only; D9 and D10 not run; records pushed 2026-11-28.
 - T-67 dev test part 1 (maintainer's terminal, CLI 2.1.332): setup, launch refusal, separate logins, model, push to bare remote, end-step, transcripts all passed; 4 findings, 3 fixed in T-77, finding 3 (PostToolUse tip text with no hook) open for part 2.
-- T-62 build bench plan (`cto`): 549 lines, 16 sections; design review by `auditor` (5 High findings, guitar app chosen); DEC-082 and DEC-083 by the customer.
-- Phase 5 closed 2026-11-21 (DEC-081): finish plan done, G5-1 to G5-9 met, project frozen at v0.1.0.
 
 ## Next
 
-- Second sitting: README top section and a retrospective page, then a re-verify by `auditor-mini`, then the GitHub page by the maintainer.
+- GitHub page (description, topics, release object for v0.1.1) by the maintainer; texts prepared by the TL.
 
 ## Repository
 
