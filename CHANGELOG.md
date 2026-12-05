@@ -4,6 +4,10 @@ What is this file? The user-visible changes per version, in Keep a Changelog sty
 
 ## [Unreleased]
 
+### Changed
+
+- Project closed (DEC-091): the build bench stopped before the build run. Its tools, frozen texts and hidden tests stay in the repository, unrun; there is no build bench result. No new release.
+
 ### Added
 
 - Transcript meter (T-83, `tools/transcript_meter.py`): events of a session (change of `sessionId`) before that session's first human turn no longer extend the previous turn's active time, so a `--continue` start is not counted in the last turn of the step before it; an `attachment` record no longer counts as an event for active time (a `--continue` in the same session writes its start attachments just before the next human turn); tokens and USD are unchanged.

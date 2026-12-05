@@ -762,4 +762,12 @@ Entry format: date, question, options, decision, reason, consequences, outcome.
 - Decision: the customer's word, option 1 (TL recommendation).
 - Reason: the kit is released; the bench is the one open item and keeps adding tasks. A fixed list of 5 items ends it whatever the result.
 - Consequences: the results page is published with the outcome reached, "no difference" included; the handoff and blind step are not run and the page states it (n = 1 per arm). A new bench defect found during the run is fixed only if it blocks the run; otherwise it goes to the results page as a limit. Supersedes the "decided after T-69" part of DEC-087.
+- Outcome: not reached. Stopped on 2026-12-05 after T-83, before the pilot rerun (DEC-091).
+
+## DEC-091 Project closed; build bench stopped before the build run
+- Date: 2026-12-05 · Question: DEC-090 leaves the pilot rerun, T-69 build run and T-72 results page. They need the maintainer's terminal, one login per arm, several hours and up to 65 USD. The maintainer wants to close the project.
+- Options: 1 stop now: no pilot rerun, no T-69, no T-72; tools, frozen texts and hidden tests stay in the repository, unrun. 2 run the DEC-090 list, then close.
+- Decision: the customer's word, option 1 (TL recommendation).
+- Reason: v0.1.0 and v0.1.1 are released and the repository is public. The README and `EVIDENCE.md` claim nothing from the build bench, so stopping leaves no claim without evidence. The build bench took T-63 to T-83 (bench tasks among them) and 1 pilot in the 8-step form; it has no kit-against-plain result.
+- Consequences: phase 6 is closed and the project is parked at v0.1.1 plus the unreleased build bench tools on `main`. No results page; the build bench has no kit-against-plain result, n = 0. T-69 and T-72 dropped. Open questions in `STATUS.md` are parked, not decided. No new tag. A restart needs a new decision and starts with the pilot rerun on a new root.
 - Outcome:

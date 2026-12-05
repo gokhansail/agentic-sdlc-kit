@@ -2,6 +2,14 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-12-05 (1) - DEC-091 project closed
+
+- DEC-091: the customer closed the project. Build bench stopped after T-83, before the pilot rerun (TL recommendation, customer's word). Phase 6 closed; no gate.
+- Dropped: the pilot rerun in the one-task form, T-69 build run (both arms side by side) and T-72 results page. The build bench has no kit-against-plain result (n = 0); no results page.
+- Stays in the repository, not run: build bench tools, frozen texts and hidden tests (T-63 to T-83). README and `EVIDENCE.md` claim nothing from the build bench.
+- Records changed: DEC-090 outcome set to "not reached"; DEC-091 written; TASKS.md NOW NEXT and CHANGELOG.md `[Unreleased]` "Changed" line written by the TL. No new tag: project parked at v0.1.1 plus unreleased build bench tools on `main`.
+- Next: none. A restart needs a new decision and starts with the pilot rerun on a new root.
+
 ## 2026-11-29 (2) - T-83 meter resume fix, effort log lock
 
 - T-83 [E] (`developer`, Sonnet, medium; review rounds 2).

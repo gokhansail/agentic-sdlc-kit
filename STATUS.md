@@ -2,8 +2,8 @@
 
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
-Last updated: 2026-11-29
-Now: Phase 6: T-82 and T-83 done 2026-11-29; next the pilot rerun in the one-task form (new root) · repository public · code written, last full run 1449 passed, 15 skipped.
+Last updated: 2026-12-05
+Now: Project closed 2026-12-05 (DEC-091): phase 6 closed, build bench stopped before the build run · repository public · code written, last full run 1449 passed, 15 skipped.
 
 ## Phase
 
@@ -19,10 +19,11 @@ Phase 4 MCP server closed: G4 passed 2026-11-13 (`auditor` CONDITIONAL ACCEPT, f
 
 Phase 5 Release closed: G5 passed 2026-11-21 (DEC-081). Planned 2026-11-14 (`cto/2026-11-14_phase5-plan.md`); started 2026-11-14 (T-49, T-54a to T-54c, T-55, T-56a, T-56b, T-56c, T-58, T-59b, T-59a, T-59c to T-59f done; T-52a, T-57 and T-50a done 2026-11-17; T-53 done 2026-11-18; pilot, pre-registration, full run of 42 and T-60 done 2026-11-18 and 2026-11-19; T-50 README done 2026-11-19; T-61 and T-51 done 2026-11-19; T-52 gate G5 done 2026-11-20, T-52b and T-52c done 2026-11-20); bench of kit against plain prompt, 2 arms, 42 runs over 7 tasks (DEC-065, amended by DEC-072). G5 closed 2026-11-21 (install test, seat check with a limit, publish word); v0.1.0 tagged 2026-11-21.
 
-Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): plan `cto/2026-11-21_build-bench-plan.md`, tasks T-63 to T-72; shrunk 2026-11-26 (DEC-087). End fixed by DEC-090 (T-66, T-70, T-71 dropped).
+Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; T-69, T-72 dropped). Started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): plan `cto/2026-11-21_build-bench-plan.md`, tasks T-63 to T-72; shrunk 2026-11-26 (DEC-087). End fixed by DEC-090 (T-66, T-70, T-71 dropped).
 
 ## Done
 
+- DEC-091 project closed 2026-12-05 at the customer's word: phase 6 closed, build bench stopped before the pilot rerun; T-69 and T-72 dropped; no results page; no kit-against-plain result (n = 0); parked at v0.1.1 plus unreleased build bench tools on `main`; no new tag.
 - T-83 meter resume fix and effort log lock (`developer`, Sonnet, medium, review rounds 2): attachments are not span events; stored pilot rerun step 1 active 36.41 to 9.22 minutes, step 2 3.84 minutes, USD 2.610178 unchanged; `Run.log` takes an `O_EXCL` lock (10 s, BenchError on timeout), 8 threads x 25 rows give 200 rows; two-arm test 20 of 20 alone; full suite 1449 passed, 15 skipped; approved for push 2026-11-29.
 - T-82 one large task (`developer`, Sonnet, high, review rounds 0): `bench/build/SPEC-full.md` 76 lines (`SPEC.md` plus steps 2 to 8 verbatim, 2 added sentences: a later section wins; the metronome tempo field follows the clamp rule); `texts.json` text `W` (18 ids); `tools/build_run.py` sequence pilot W, kit 0, plain W, kit W, `--arm` on every command, per-arm current item, fix prompts (3 per arm) and ceilings (min of 3 x projection and 65 USD minus pilot); launch drops `CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS` and `CLAUDE_AGENT_SDK_VERSION`; no test retired, 3 eight-step tests replaced; TL checks: reference 140 of 140 (engine 76, browser 64), arch 0; folder with `SPEC-full.md` only 0 of 140, 0 load errors; full suite 1445 passed, 15 skipped; two arms side by side tested with a stub only; approved for push 2026-11-29.
 - T-68 pilot, 8-step form, 2026-11-28: step 1 59 of 59, step 2 78 of 78 on the first try, 0 fix prompts, 2.61 USD (meter equal to the CLI state); harness browser build fixed during the run. DEC-089: one large task for both arms instead.
@@ -39,9 +40,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Next
 
-- Pilot rerun in the one-task form: new root under a drive root, setup, one login in `c0`, pilot arm with text W, score with the dev test harness; D9 and D10 seen in the pilot. Open from T-63: permission waits not separated (stated limit).
-- Then T-69 build run (both arms side by side) and T-72 results page; phase 6 closes after T-72 (DEC-090).
-- Customer submits v0.1.1 to the plugin directory on 2026-11-27 (tracking tag `v0.1.1`); v0.1.1 triage waits (Open questions, plus `docs/toolchain.md` V-10).
+- None; the project is parked. A restart needs a new decision (start: pilot rerun on a new root, see `TASKS.md`).
 
 ## Repository
 
@@ -52,6 +51,7 @@ Phase 6 Ongoing: started 2026-11-21, no gate. Build bench (DEC-082, DEC-083): pl
 
 ## Open questions
 
+- Parked at close 2026-12-05 (DEC-091), not decided.
 - R-1 rule question and the 2 lines in `.sdlc/project.md` wait for the maintainer.
 - T-53 findings (docs/dogfood-2.md) wait for triage.
 - B7 blind review closed, not done (DEC-079).
