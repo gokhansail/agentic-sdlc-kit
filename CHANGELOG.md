@@ -7,6 +7,7 @@ What is this file? The user-visible changes per version, in Keep a Changelog sty
 ### Changed
 
 - Project closed (DEC-091): the build bench stopped before the build run. Its tools, frozen texts and hidden tests stay in the repository, unrun; there is no build bench result. No new release.
+- CI checkout fetches full history and tags (`fetch-depth: 0`), so the build bench tests that read tag `v0.1.0` pass in hosted CI (T-85; red since T-65).
 
 ### Added
 

@@ -2,6 +2,14 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-12-06 (1) - T-85 hosted CI and stale README lines
+
+- Source: a private review of the repository as a reader sees it, by the TL on 2026-12-06 (not committed). The TL wrote the T-85 contract, cut NOW NEXT in `TASKS.md` to the closing state, and wrote a `LESSONS.md` entry on the hosted CI that nobody had read.
+- Part a, T-85 [E] (`developer`, Haiku, review rounds 0): `.github/workflows/tests.yml` checkout gets `fetch-depth: 0`. Cause: the hosted CI shallow clone had no tags, so `git archive v0.1.0` failed and 34 tests in `tests/test_build_run.py` were red on 13 runs from 2026-11-26 to 2026-12-05. TL check: tagless shallow clone 34 failed, 2 passed; clone with tags 36 passed.
+- Part b, T-85 (`tech-writer`, Sonnet, review round 1 of 2, accepted): README status line says closed 2026-12-05 and not maintained; plugin command name fixed; 3 README limits and the G5-F6 status in `docs/security.md` say not fixed, not a fix planned for 0.1.1; new README section on the build bench (built, not run). TL checked every number against its source; banned-word list clean.
+- Full suite 1449 passed, 15 skipped. Customer approved the push 2026-12-06; push hash not given to scribe. Hosted CI result is not recorded here; the TL checked it after the push.
+- Next: second sitting: README top section and a retrospective page, then a re-verify by `auditor-mini`, then the GitHub page by the maintainer.
+
 ## 2026-12-05 (1) - DEC-091 project closed
 
 - DEC-091: the customer closed the project. Build bench stopped after T-83, before the pilot rerun (TL recommendation, customer's word). Phase 6 closed; no gate.

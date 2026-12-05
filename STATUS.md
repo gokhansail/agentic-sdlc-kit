@@ -2,8 +2,8 @@
 
 What is this file? The current state of agentic-sdlc-kit on one page. A new session reads this first and resumes from here.
 
-Last updated: 2026-12-05
-Now: Project closed 2026-12-05 (DEC-091): phase 6 closed, build bench stopped before the build run · repository public · code written, last full run 1449 passed, 15 skipped.
+Last updated: 2026-12-06
+Now: Project closed 2026-12-05 (DEC-091); post-close fixes: T-85 done, README top section next · repository public · code written, last full run 1449 passed, 15 skipped.
 
 ## Phase
 
@@ -23,6 +23,7 @@ Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; 
 
 ## Done
 
+- T-85 post-close fixes (`developer`, Haiku, review rounds 0; `tech-writer`, Sonnet, review round 1 of 2): hosted CI checkout `fetch-depth: 0` (tagless shallow clone 34 failed, clone with tags 36 passed); README status line, plugin command name, 3 limit lines and G5-F6 status in `docs/security.md` corrected; README build bench section (built, not run); full suite 1449 passed, 15 skipped; approved for push 2026-12-06.
 - DEC-091 project closed 2026-12-05 at the customer's word: phase 6 closed, build bench stopped before the pilot rerun; T-69 and T-72 dropped; no results page; no kit-against-plain result (n = 0); parked at v0.1.1 plus unreleased build bench tools on `main`; no new tag.
 - T-83 meter resume fix and effort log lock (`developer`, Sonnet, medium, review rounds 2): attachments are not span events; stored pilot rerun step 1 active 36.41 to 9.22 minutes, step 2 3.84 minutes, USD 2.610178 unchanged; `Run.log` takes an `O_EXCL` lock (10 s, BenchError on timeout), 8 threads x 25 rows give 200 rows; two-arm test 20 of 20 alone; full suite 1449 passed, 15 skipped; approved for push 2026-11-29.
 - T-82 one large task (`developer`, Sonnet, high, review rounds 0): `bench/build/SPEC-full.md` 76 lines (`SPEC.md` plus steps 2 to 8 verbatim, 2 added sentences: a later section wins; the metronome tempo field follows the clamp rule); `texts.json` text `W` (18 ids); `tools/build_run.py` sequence pilot W, kit 0, plain W, kit W, `--arm` on every command, per-arm current item, fix prompts (3 per arm) and ceilings (min of 3 x projection and 65 USD minus pilot); launch drops `CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS` and `CLAUDE_AGENT_SDK_VERSION`; no test retired, 3 eight-step tests replaced; TL checks: reference 140 of 140 (engine 76, browser 64), arch 0; folder with `SPEC-full.md` only 0 of 140, 0 load errors; full suite 1445 passed, 15 skipped; two arms side by side tested with a stub only; approved for push 2026-11-29.
@@ -36,11 +37,10 @@ Phase 6 closed 2026-12-05 by DEC-091 (build bench stopped before the build run; 
 - T-67 dev test part 1 (maintainer's terminal, CLI 2.1.332): setup, launch refusal, separate logins, model, push to bare remote, end-step, transcripts all passed; 4 findings, 3 fixed in T-77, finding 3 (PostToolUse tip text with no hook) open for part 2.
 - T-62 build bench plan (`cto`): 549 lines, 16 sections; design review by `auditor` (5 High findings, guitar app chosen); DEC-082 and DEC-083 by the customer.
 - Phase 5 closed 2026-11-21 (DEC-081): finish plan done, G5-1 to G5-9 met, project frozen at v0.1.0.
-- Repository public 2026-11-21 (maintainer): secret scanning, push protection, private vulnerability reporting, fork PR approval for all external contributors, read-only workflow token; rulesets `main` (no deletion, no force push) and `release tags` (`v*`, no deletion, no update), read back through the GitHub API.
 
 ## Next
 
-- None; the project is parked. A restart needs a new decision (start: pilot rerun on a new root, see `TASKS.md`).
+- Second sitting: README top section and a retrospective page, then a re-verify by `auditor-mini`, then the GitHub page by the maintainer.
 
 ## Repository
 

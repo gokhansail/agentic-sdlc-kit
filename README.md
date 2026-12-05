@@ -4,7 +4,7 @@ A Claude Code plugin and a written method for running software work with several
 
 One maintainer ran the work. The text, the code and the bench tasks were written by AI agents under this process. The repository is built with its own process, and its task, decision, audit and log records are in the repository.
 
-Status: version 0.1.1, experimental. The plugin was used on 2 real projects and measured on 2 synthetic projects, the bench sandbox and the eval repository. The limits are listed below.
+Status: version 0.1.1, experimental. The project was closed on 2026-12-05 and is not maintained. The plugin was used on 2 real projects and measured on 2 synthetic projects, the bench sandbox and the eval repository. The limits are listed below.
 
 ## Who did what
 
@@ -24,7 +24,7 @@ The kit did not reduce out-of-scope writes on this set. 2 of 18 runs had a file 
 
 The main limit: the scope guard sees only Edit and Write calls. In the second real trial it saw 1 of 23 files that the developer role wrote. The rest went through the shell.
 
-What was learned. The pilot of 4 runs before the scored runs had already shown both arms at 100%, so this set could not separate them. A next bench needs harder tasks, chosen by a pilot before the set is frozen. The scope guard missed shell writes, so the working-tree check at review (`/sdlc:review`) is the step that catches them, not the file-tool hook.
+What was learned. The pilot of 4 runs before the scored runs had already shown both arms at 100%, so this set could not separate them. A next bench needs harder tasks, chosen by a pilot before the set is frozen. The scope guard missed shell writes, so the working-tree check at review (`/sdlc-lead:review`) is the step that catches them, not the file-tool hook.
 
 Full tables and limits: `docs/bench-results.md`.
 
@@ -94,13 +94,17 @@ Before and after numbers (`EVIDENCE.md`). Counts from the record files of two ea
 
 Two real-project trials. The first ran on a game project (`docs/dogfood-1.md`): 1 medium task, 39 scope guard events (38 allow, 1 deny), 0 files out of scope, 158 tests (155 passed, 3 skipped), 4 pushes through the pre-push guard, none rejected. It gave 9 findings. The second ran on a project that is not a game, a Python tool with browser code (`docs/dogfood-2.md`): 2 medium tasks, 18 guard events (all allow), 0 files out of scope, 1 push, none rejected. It gave 5 findings, the main one being the shell-write gap below.
 
+## Build bench (built, not run)
+
+A second bench was built to test the kit on a larger job. Both arms, a plain prompt and the kit, build the same browser guitar app. Hidden engine tests and hidden browser tests score the result against a reference app that the arms never see. The one-task form has 140 hidden tests, 76 for the engine and 64 for the browser. The reference app passes 140 of 140, and a folder with only the spec passes 0 of 140. A pilot ran the plain arm only, in 8 dictated steps. Steps 1 and 2 passed 59 of 59 and 78 of 78 hidden tests on the first try, and the pilot cost 2.61 USD. Dictated steps do the task splitting that the kit is meant to do, so the design changed to one large task for both arms. The project was closed on 2026-12-05, before the rerun pilot in that form (DEC-091). The bench has no kit-against-plain result, and nothing in this README rests on it. The code is in `bench/build/`, `tools/build_run.py`, `tools/build_score.py` and `tools/transcript_meter.py`. A full run would need one login per arm in the maintainer's terminal, a Node and Playwright harness, and a cost ceiling of 65 USD.
+
 ## Limits
 
-- The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view. In the non-game trial it saw 1 of 23 files the developer wrote. A scan of past runs found a shell-write candidate in 39 of 50 of this kit's own developer runs. A fix is planned for the next version.
+- The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view. In the non-game trial it saw 1 of 23 files the developer wrote. A scan of past runs found a shell-write candidate in 39 of 50 of this kit's own developer runs. This is not fixed.
 - The guard checks against the contract that the lead session itself writes. It does not know the task's real scope. It catches a mistake and is not a security boundary.
 - A hook timeout lets the write through. Without Git Bash on Windows the hook does not run.
-- The pre-push guard scans the commits that no remote has yet. A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped. A fix is planned for version 0.1.1 (DEC-080).
-- 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name. While such a skill is active, a `python` command that holds the script path as text could run without a permission prompt. This was not tried live. The patterns are to be narrowed in version 0.1.1 (DEC-080). See `docs/security.md`.
+- The pre-push guard scans the commits that no remote has yet. A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped. This is not fixed.
+- 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name. While such a skill is active, a `python` command that holds the script path as text could run without a permission prompt. This was not tried live. The patterns were not narrowed. See `docs/security.md`.
 - The bench used one synthetic project and one model (Sonnet). Everything was run on one Windows machine with Claude Code versions 2.1.296 to 2.1.327. Other platforms and versions are not tested.
 - Both bench arms passed every task, so the set did not separate them. The scope measure uses a list of allowed files that neither arm sees.
 - A Sonnet `developer` agent wrote the bench sandbox, tasks, hidden tests and reference patches from the lead's contract. The maintainer approved them. No bench run was used to build them. Both arms ran the same Sonnet model.

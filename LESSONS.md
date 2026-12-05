@@ -60,3 +60,10 @@ What is this file? General lessons from building agentic-sdlc-kit: problems met,
 - Cause: the dev test scored a folder with no app, where every browser test fails anyway, so a browser that never started looked the same as an app that was not there.
 - Fix: build 1255 downloaded into the harness `browsers` folder; rescore 59 of 59.
 - Lesson: a harness check must include a run that is expected to pass (the reference), not only one that is expected to fail.
+
+### 2026-12-06 - Hosted CI red for 13 pushes, unseen
+
+- Problem: hosted CI failed on every push from 2026-11-26 to 2026-12-05 (13 runs, 34 tests). The local suite was green each time, and the records claimed green tests before every push.
+- Cause: `actions/checkout` makes a shallow clone with no tags; new tests ran `git archive v0.1.0`. The push checklist names the local test run only; nobody read the hosted run.
+- Fix: the checkout fetches full history and tags (T-85).
+- Lesson: after a push, read the hosted run result before saying done. A test that needs git history or tags must be tried once on a shallow clone.
