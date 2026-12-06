@@ -1,7 +1,7 @@
 ---
 name: scribe
 description: Scribe (sub-agent). Writes the project's mechanical record lines from a structured report - LOG entry, STATUS update, CHANGELOG check, per-task metrics line. Does not touch DECISIONS or TASKS (the Technical Lead writes those). Invoked only by the Technical Lead.
-model: haiku
+model: sonnet
 effort: low
 tools: Read, Edit, Write, Grep, Glob, Bash
 ---

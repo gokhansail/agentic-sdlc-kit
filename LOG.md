@@ -2,6 +2,11 @@
 
 What is this file? A dated record of what was asked, decided, built and checked. Newest entry on top. Entry format: `## YYYY-MM-DD (N) - title`, where N counts entries for that day.
 
+## 2026-12-07 (1) - T-88 no role runs on Haiku
+
+- Source: the customer's rule of 2026-12-06 for all projects (no Haiku; smallest model Sonnet) and the customer's word to apply it here and in the other projects (DEC-092).
+- T-88 [E] (the TL, on the customer's word; role exceeded, no `developer` or `scribe` call): `scout` and `scribe` role files `model: haiku` to `model: sonnet` in `agents/` and `.claude/agents/`; `CLAUDE.md` role table; README requirements line. Records that name Haiku as what ran stay as written.
+- The same change in the other project folders was made outside this repository; it is not recorded here.
 ## 2026-12-06 (2) - T-86 README top section, T-87 retrospective, re-verify
 
 - Source: the second sitting planned after T-85 (see the entry below): a README top section, a retrospective page, then a re-verify by `auditor-mini`. The customer approved both texts.

@@ -771,3 +771,11 @@ Entry format: date, question, options, decision, reason, consequences, outcome.
 - Reason: v0.1.0 and v0.1.1 are released and the repository is public. The README and `EVIDENCE.md` claim nothing from the build bench, so stopping leaves no claim without evidence. The build bench took T-63 to T-83 (bench tasks among them) and 1 pilot in the 8-step form; it has no kit-against-plain result.
 - Consequences: phase 6 is closed and the project is parked at v0.1.1 plus the unreleased build bench tools on `main`. No results page; the build bench has no kit-against-plain result, n = 0. T-69 and T-72 dropped. Open questions in `STATUS.md` are parked, not decided. No new tag. A restart needs a new decision and starts with the pilot rerun on a new root.
 - Outcome:
+
+## DEC-092 No role runs on Haiku
+- Date: 2026-12-07 · Question: the maintainer's rule of 2026-12-06 for all projects says no role, sub-agent or setting picks Haiku; the smallest model is Sonnet. The kit still ran `scout`, `scribe` and [E] developer tasks on Haiku.
+- Options: a) Sonnet, effort low, in those roles b) keep Haiku in the kit as an exception.
+- Decision: the customer's word, a).
+- Reason: one rule across the maintainer's projects. Cost is cut by effort and context size, not by model.
+- Consequences: `scout` and `scribe` role files say `model: sonnet`; [E] developer tasks run on Sonnet at effort low; the README requirements line names `opus` and `sonnet` only. Measured results that name Haiku (server eval, `docs/toolchain.md` runs, task contracts, eval and bench data, tests that accept the alias) stay as written: they are records of what ran. No new tag; the change sits under Unreleased. T-88.
+- Outcome:

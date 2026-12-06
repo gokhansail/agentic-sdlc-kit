@@ -6,6 +6,7 @@ What is this file? The user-visible changes per version, in Keep a Changelog sty
 
 ### Changed
 
+- No role runs on Haiku (T-88, DEC-092, gents/scout.md, gents/scribe.md, their .claude/agents/ copies, CLAUDE.md, README.md): scout and scribe use model: sonnet, effort stays low; [E] developer tasks run on Sonnet at effort low.
 - Project closed (DEC-091): the build bench stopped before the build run. Its tools, frozen texts and hidden tests stay in the repository, unrun; there is no build bench result. No new release.
 - README top section (T-86): what was found in 3 numbered findings, a mermaid task loop, one real task contract, plain "Who did what"; `docs/retrospective.md` (T-87): what the maintainer would do differently; re-verify in `audits/2026-12-06_post-close-reverify.md`.
 - CI checkout fetches full history and tags (`fetch-depth: 0`), so the build bench tests that read tag `v0.1.0` pass in hosted CI (T-85; red since T-65).

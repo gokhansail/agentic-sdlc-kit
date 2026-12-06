@@ -57,7 +57,7 @@ The maintainer also commissioned two external read-only reviews. Their 35 items 
 
 ## Install and first steps
 
-Requirements: Claude Code, git, Python 3.10 or newer as `python`, `python3` or `py -3` (the hook checks for it; tested with 3.10.4 only), and `sh` (on Windows, Git Bash). The hooks run through `sh`. All 7 roles use the model aliases `opus`, `sonnet` or `haiku`. The MCP server is optional and needs the `mcp` Python package: `python -m pip install "mcp>=2.3,<3"` (see below).
+Requirements: Claude Code, git, Python 3.10 or newer as `python`, `python3` or `py -3` (the hook checks for it; tested with 3.10.4 only), and `sh` (on Windows, Git Bash). The hooks run through `sh`. All 7 roles use the model aliases `opus` or `sonnet`; no role runs on Haiku. The MCP server is optional and needs the `mcp` Python package: `python -m pip install "mcp>=2.3,<3"` (see below).
 
 This repository is its own plugin marketplace. In a Claude Code session, add it and install the plugin:
 

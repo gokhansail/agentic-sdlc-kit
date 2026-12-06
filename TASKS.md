@@ -3,7 +3,7 @@
 Written by the Technical Lead. Each task is a contract of at most 15 lines: goal, files to touch and not to touch, acceptance, tests, tag. Tags: [E] easy (one file, no behaviour change), [M] medium, [H] hard. A phase gate that is still `[ ]` blocks the next phase. Decisions are in `DECISIONS.md`.
 
 ## NOW NEXT
-Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). T-86 README top section and T-87 retrospective done 2026-12-06; `auditor-mini` CONDITIONAL ACCEPT, 2 fixes and 3 notes applied. GitHub page set by the maintainer 2026-12-06 (description, 8 topics, release object v0.1.1), read back through the GitHub API. Next: none. The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
+Project closed 2026-12-05 (DEC-091) at v0.1.1; phase 6 closed, build bench stopped before the build run. T-85 done 2026-12-06 (hosted CI, stale README lines). T-86 README top section and T-87 retrospective done 2026-12-06; `auditor-mini` CONDITIONAL ACCEPT, 2 fixes and 3 notes applied. GitHub page set by the maintainer 2026-12-06 (description, 8 topics, release object v0.1.1), read back through the GitHub API. T-88 2026-12-07: no role runs on Haiku (DEC-092). Next: none. The full sequence of phases 0 to 6 is in `LOG.md` and the phase sections below.
 
 ## Phases
 
@@ -1199,6 +1199,10 @@ Order: plan, build the tools, dev test, pilot, freeze, run, handoff, blind step,
 - Who: `tech-writer`, Sonnet, at most 2 rounds. Files in: `docs/retrospective.md` (new), `README.md` (one link line). Files out: everything else.
 - Acceptance: each point names its record source; no claim beyond the records; banned-word list clean.
 
+### [x] T-88 [E] No role runs on Haiku (DEC-092)
+- Goal: `scout`, `scribe` and [E] developer tasks run on Sonnet, effort low. Who: the TL, on the customer's word (role exceeded, see `LOG.md`).
+- Files in: `agents/scout.md`, `agents/scribe.md`, their `.claude/agents/` copies, `CLAUDE.md` role table, one `README.md` requirements line, records. Files out: tools, tests, eval and bench data, historical records.
+- Acceptance: no `model: haiku` in a role file; the role table names no Haiku; `python -m pytest -q` green.
 ### Headlines (contracts when each starts)
 - T-63 [H] Transcript meter (`developer`): read-only script over Claude Code transcript JSONL; dedupe by message id; tokens and USD per arm, model and step; active minutes; human turns by type (frozen texts matched verbatim); check against the CLI cost total in the dev test.
 - T-64 [H] Guitar spec, seam and hidden tests (`developer`): engine tests with `node --test` (pitch within 5 cents from an offline render), browser flow tests (install go-ahead first), regression tests, handoff tests; architecture check script.

@@ -32,10 +32,10 @@ When the maintainer asks where things stand, read `STATUS.md`, the "NOW NEXT" li
 | Role | Model, effort | Used for |
 |---|---|---|
 | `cto` | Opus, high | phase boundary, after an audit, direction decisions |
-| `developer` | Sonnet, medium | every code contract; [H] tasks high; [E] tasks on Haiku (the TL passes the model in the call) |
+| `developer` | Sonnet, medium | every code contract; [H] tasks high; [E] tasks effort low (the TL passes it in the call) |
 | `tech-writer` | Sonnet, medium | English documents, at most 2 rounds |
-| `scout` | Haiku, low | search, counts, measurement scripts; read only |
-| `scribe` | Haiku, low | LOG, STATUS, CHANGELOG check, metrics line; not called for an [E] task (DEC-058) |
+| `scout` | Sonnet, low | search, counts, measurement scripts; read only |
+| `scribe` | Sonnet, low | LOG, STATUS, CHANGELOG check, metrics line; not called for an [E] task (DEC-058) |
 | `auditor` | Opus, xhigh | phase gates, publish readiness |
 | `auditor-mini` | Opus, high | re-verification, metric samples |
 
