@@ -29,9 +29,14 @@ at the project root):
     .sdlc/active-contract.md  one heading holding the task ID, one "Files in:" line
                               and one "Files out:" line (see templates/task-contract.md)
 
+A contract also has one "Tests:" line: one command in backticks, or a value that starts with `none`.
+`--check-contract` and `tools/close_contract.py` read it. The hook does not, so a contract without
+the line keeps its Files in and Files out in force.
+
 Two script modes serve the plugin commands. They run before stdin is read, write
 no event line and reuse the parser and the matcher above:
-    --check-contract   exit 0 when .sdlc/active-contract.md parses, else 1 with the reason
+    --check-contract   exit 0 when .sdlc/active-contract.md parses and has a usable Tests
+                       line, else 1 with the reason
     --check-worktree   compare `git status --porcelain -z` with the contract; print the paths
                        outside it; exit 0 when none, else 1 (no contract is exit 1 too)
 
@@ -46,6 +51,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -59,6 +65,7 @@ EVENT_FILE = ".sdlc/metrics.jsonl"
 SDLC_PREFIX = ".sdlc/"
 PATH_FIELDS = ("file_path", "notebook_path")
 BRACE_LIMIT = 1000
+COMMAND_LIMIT = 2000  # characters of a test command; shlex is not linear on unbounded input
 
 NO_CONTRACT = "no-contract"
 ACTIVE = "active"
@@ -92,6 +99,13 @@ class Decision:
 _TICKED = re.compile(r"`([^`\r\n]+)`")
 _TASK_ID = re.compile(r"(?<![\w-])[A-Z][A-Z0-9]{0,9}-\d+[a-z]?(?![\w-])")
 _FIELD = re.compile(r"^\s*(?:[-*+]\s+)?(Files in|Files out)\s*:(.*)$", re.IGNORECASE)
+
+
+_TESTS_FIELD = re.compile(r"^\s*(?:[-*+]\s+)?Tests\s*:(.*)$", re.IGNORECASE)
+_NO_TESTS = re.compile(r"none(?![\w-])", re.IGNORECASE)
+_SHELL_SIGNS = "&|;<>$%^!"  # % ^ ! count because a Windows batch file runs through cmd.exe
+_TESTS_RULE = ("write one '- Tests:' line with one command in backticks, "
+               "or 'none' without backticks when the task has no tests")
 
 
 _RULES_FIELD = re.compile(r"^\s*(?:[-*+]\s+)?Developer rules\s*:(.*)$", re.IGNORECASE)
@@ -224,6 +238,64 @@ def parse_contract(text: str) -> Contract:
             raise ConfigError(f"line {rows[0][0]}: `Files in` has no backticked path")
     raw_in = tuple(normalize_pattern(t) for t in backticked(fields["files in"][0][1]))
     return Contract(task.group(0), found["files in"], found["files out"], raw_in)
+
+
+def _command_problem(command: str) -> str:
+    """Why a test command cannot be run without a shell, or an empty string."""
+    if not command:
+        return "the test command is empty"
+    if len(command) > COMMAND_LIMIT:
+        return f"the test command is longer than {COMMAND_LIMIT} characters"
+    if command.startswith("<") and command.endswith(">"):
+        return "the test command is still the placeholder"
+    for char in command:
+        if char < " " or "\x7f" <= char <= "\x9f":
+            return "the test command holds a control character"
+        if char == "\\":
+            return "the test command holds a backslash; use forward slashes"
+        if char in _SHELL_SIGNS:
+            return f"the test command holds '{char}'; it runs without a shell, so no pipes, redirects or chaining"
+    return ""
+
+
+def parse_test_command(text: str) -> list[str] | None:
+    """The argument list of the contract's `Tests:` line, or None when it names no tests.
+
+    Runs nothing. Raises ConfigError, with the line number, when the line cannot be used.
+    """
+    rows: list[tuple[int, str]] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if heading_text(line) is None:
+            field = _TESTS_FIELD.match(line)
+            if field:
+                rows.append((number, field.group(1).strip()))
+    if not rows:
+        raise ConfigError(f"no `Tests` line; {_TESTS_RULE}")
+    if len(rows) > 1:
+        raise ConfigError(f"line {rows[1][0]}: `Tests` is repeated (first at line {rows[0][0]}); {_TESTS_RULE}")
+    number, value = rows[0]
+
+    def refuse(problem: str) -> ConfigError:
+        return ConfigError(f"line {number}: {problem}; {_TESTS_RULE}")
+
+    ticks = value.count("`")
+    if ticks == 0:
+        if _NO_TESTS.match(value):
+            return None
+        raise refuse("`Tests` has no command in backticks")
+    if ticks != 2:
+        raise refuse("`Tests` needs exactly one command in one pair of backticks")
+    command = value.split("`")[1].strip()
+    problem = _command_problem(command)
+    if problem:
+        raise refuse(problem)
+    try:
+        argv = shlex.split(command, posix=True)
+    except ValueError:
+        raise refuse("the test command has an unbalanced quote") from None
+    if not argv or not argv[0]:
+        raise refuse("the test command is empty")
+    return argv
 
 
 # --- paths ---------------------------------------------------------------------
@@ -434,7 +506,7 @@ def _under_sdlc(rel: str, casefold: bool) -> bool:
 # `parse_contract` accepts: one heading with a task ID, one `Files in:` line, one `Files out:` line.
 _CONTRACT_FORMAT = ("one '## <ID> <title>' heading (the ID is capital letters, one dash, digits and an optional "
                     "lower-case letter, for example T-12 or T-12a; with no tasks record, number from T-1), "
-                    "one '- Files in:' line and one '- Files out:' line, every path in backticks")
+                    "'- Files in:', '- Files out:' and '- Tests:' (or none) lines, paths and command in backticks")
 MAIN_NO_CONTRACT_NEXT = (f"You are the technical lead. Place the contract with /sdlc-lead:contract <task>, or write "
                          f".sdlc/active-contract.md yourself: {_CONTRACT_FORMAT}. "
                          "Then hand the code work to the developer sub-agent.")
@@ -569,7 +641,9 @@ def check_contract(root: Path) -> tuple[int, str]:
     if not contract_path.is_file():
         return 1, f"no active contract: {CONTRACT_FILE} does not exist. Format: {_CONTRACT_FORMAT}."
     try:
-        contract = parse_contract(_read(contract_path))
+        text = _read(contract_path)
+        contract = parse_contract(text)
+        parse_test_command(text)
     except (ConfigError, OSError) as exc:
         return 1, f"{CONTRACT_FILE}: {exc}. Format: {_CONTRACT_FORMAT}."
     project = root / PROJECT_FILE
@@ -698,7 +772,7 @@ def _script_mode(args: argparse.Namespace, stdout: TextIO | None, stderr: TextIO
 USAGE = (
     "usage: scope_guard [--root DIR] [--check-contract | --check-worktree]\n"
     "  no option: hook mode, reads the hook input as JSON on stdin\n"
-    "  --check-contract   exit 0 when .sdlc/active-contract.md parses\n"
+    "  --check-contract   exit 0 when .sdlc/active-contract.md parses and has a Tests line\n"
     "  --check-worktree   print the changed paths outside the contract\n"
 )
 

@@ -1267,7 +1267,7 @@ def test_status_and_contract_answers_are_bounded(tmp_path: Path) -> None:
     allowed = ", ".join(f"`p{i}`" for i in range(2000))
     (root / ".sdlc" / "project.md").write_text(f"# P\n\n## Records\n{extras}\n## Always allowed\n- {allowed}\n", encoding="utf-8")
     (root / ".sdlc" / "active-contract.md").write_text(
-        f"### T-1 x\n- Files in: {allowed}\n- Files out: {allowed}\n", encoding="utf-8")
+        f"### T-1 x\n- Files in: {allowed}\n- Files out: {allowed}\n- Tests: none\n", encoding="utf-8")
     got = status(root)
     assert len(got["records"]) == server_inputs.MAX_RECORD_NAMES == 40
     assert max(len(v) for v in got["records"].values()) == server_inputs.MAX_RECORD_VALUE == 200

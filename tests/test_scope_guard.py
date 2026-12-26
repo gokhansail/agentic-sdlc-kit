@@ -39,6 +39,7 @@ CONTRACT = """\
 - Files in: `src/a.py`, `src/pkg/`, `tools/metrics/{a,b}.py`, `tests/fixtures/x/*`, `docs/**/*.md`
 - Files out: `src/secret.py`, `src/pkg/private/`
 - Acceptance: it works. Mentions src/prose.py and docs/prose.txt without backticks.
+- Tests: `python -m pytest -q`
 """
 PROJECT = """\
 # Project
@@ -229,7 +230,7 @@ def test_broken_contract_denies_and_names_the_problem(tmp_path: Path, name: str)
 
 
 def test_broken_contract_reason_names_the_line() -> None:
-    with pytest.raises(sg.ConfigError, match=r"line 7: `Files in` is repeated \(first at line 4\)"):
+    with pytest.raises(sg.ConfigError, match=r"line 8: `Files in` is repeated \(first at line 4\)"):
         sg.parse_contract(BROKEN["files in repeated"])
 
 
@@ -272,7 +273,7 @@ def test_main_session_broken_text_keeps_the_reason_and_adds_the_format(tmp_path:
     root = make_project(tmp_path, contract=BROKEN["files in repeated"])
     code, err = write_in(root, "src/a.py")
     assert code == 2 and "[broken]" in err
-    assert "line 7: `Files in` is repeated (first at line 4)" in err
+    assert "line 8: `Files in` is repeated (first at line 4)" in err
     assert sg.MAIN_BROKEN_NEXT in err
     for part in ("/sdlc-lead:contract <task>", "## <ID> <title>", "Files in:", "Files out:", "backticks",
                  "developer sub-agent"):
@@ -338,8 +339,10 @@ def test_check_contract_message_for_a_valid_contract_is_unchanged(tmp_path: Path
 
 def test_the_format_in_the_main_session_text_parses_as_an_active_contract(tmp_path: Path) -> None:
     # Built only from what the deny text says: one `## <ID> <title>` heading, one `- Files in:`
-    # line, one `- Files out:` line, every path in backticks.
-    text = "## T-77 Sample task\n- Files in: `src/a.py`, `tests/test_a.py`\n- Files out: `docs/`\n"
+    # line, one `- Files out:` line, one `- Tests:` line, paths and command in backticks.
+    assert "'- Tests:' (or none)" in sg.MAIN_NO_CONTRACT_NEXT
+    text = ("## T-77 Sample task\n- Files in: `src/a.py`, `tests/test_a.py`\n- Files out: `docs/`\n"
+            "- Tests: none\n")
     root = make_project(tmp_path, contract=text)
     out, err = io.StringIO(), io.StringIO()
     assert sg.main(["--root", str(root), "--check-contract"], stdout=out, stderr=err) == 0

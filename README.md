@@ -81,17 +81,17 @@ The server is started as bare `python`. Where that name is missing, or is anothe
 Then, in the project you want to work on:
 
 1. `/sdlc-lead:init` opts the project in. It writes `.sdlc/project.md`, which maps the kit's record names to the project's own. It runs only when you type it, and it asks before writing.
-2. `/sdlc-lead:contract <task>` writes the active contract: the files in scope and the files out of scope. The scope guard allows or denies each Edit and Write call against it. A write outside the contract is denied.
+2. `/sdlc-lead:contract <task>` writes the active contract: the files in scope, the files out of scope and one test command, or `none`. The scope guard allows or denies each Edit and Write call against it. A write outside the contract is denied.
 3. `/sdlc-lead:review` lists the files changed outside the contract and checks each acceptance line. It reads the working tree and runs the test command that the contract names.
 4. `/sdlc-lead:status` reports the phase, the open task and the open questions from the project records.
 5. `/sdlc-lead:install-hooks` installs the pre-push guard in the project's git repository. It runs only when you type it. `--refresh` replaces a stale copy and `--uninstall` restores the old hook folder.
-6. `/sdlc-lead:contract close` runs the contract's tests and closes the contract when they pass and you agree. A task with failing tests stays open, unless you drop it.
+6. `/sdlc-lead:contract close` shows the test command of the contract and asks you. After a yes, `tools/close_contract.py` runs that command and removes the contract only when it exits 0. A task with a failing test stays open. A task you drop is recorded as dropped. A contract that names `none` closes without a test run.
 
 ## Limits
 
 - The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view; `/sdlc-lead:review` compares the working tree and is the step that catches it.
 - The guard checks against the contract that the lead session writes. It catches a mistake and is not a security boundary.
-- The test run before a close is an instruction to the lead session. No hook enforces it.
+- The close script runs the command that the contract's `Tests` line names. No hook stops a session from deleting the contract file through the shell, or from rewriting that line before the close.
 - Each role has its own tool list, and the lists of `cto`, `auditor` and `auditor-mini` are the same. Limits inside a tool, such as read-only use of the shell, are instructions.
 - The MCP server is for the lead session. The role tool lists do not include its tools.
 - A hook timeout lets the write through. Without Git Bash on Windows the hook does not run.

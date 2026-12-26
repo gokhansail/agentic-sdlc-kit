@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -119,10 +120,25 @@ def test_init_and_contract_name_the_file_tools_they_write_with() -> None:
     assert re.search(r"\bWrite\b", contract_tools) and re.search(r"\bEdit\b", contract_tools)
 
 
-def test_close_runs_the_tests_before_it_asks_to_remove_the_contract() -> None:
+def test_close_goes_through_the_script_that_runs_the_tests() -> None:
     close = " ".join(text_of("contract").split("## Close")[1].split())
-    assert close.index("Run the test command") < close.index("the task is not done") < close.index("Remove the active contract?")
+    script = '"${CLAUDE_PLUGIN_ROOT}/tools/close_contract.py" --root .'
+    order = [script, "It runs nothing", "Ask one question", "After a yes", "`--run`", "the task is not done",
+             "the contract stays", "`--drop`"]
+    positions = [close.index(part) for part in order]
+    assert positions == sorted(positions)
+    assert "Never delete the contract file by hand" in close
     assert 'never as "done"' in close
+
+
+def test_no_skill_approves_the_close_script_ahead() -> None:
+    # The customer sees the permission prompt before a test command from the contract runs.
+    calls = [f'{py} "/plugin/tools/close_contract.py" --root . --run' for py in ("python", "python3", "py -3")]
+    for name in NAMES:
+        allowed = frontmatter(name).get("allowed-tools", "")
+        assert not re.search(r"\bBash\b(?!\()", allowed), name  # a bare Bash would approve every command
+        for pattern in re.findall(r"Bash\(([^)]*)\)", allowed):
+            assert not any(fnmatchcase(call, pattern.replace(":*", "*")) for call in calls), (name, pattern)
 
 
 def test_init_keeps_the_developer_rules_file_out_of_the_always_allowed_list() -> None:
