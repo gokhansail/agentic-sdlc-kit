@@ -213,6 +213,14 @@ def test_hook_file_has_lf_endings() -> None:
     assert b"\r" not in data
 
 
+@pytest.mark.skipif(shutil.which("git") is None, reason="no git on PATH")
+def test_hook_file_is_executable_in_the_index() -> None:
+    res = run(ROOT, "git", "ls-files", "-s", "hooks/git/pre-push")
+    if res.returncode != 0:
+        pytest.skip("not a git work tree")
+    assert res.stdout.split()[:1] == ["100755"]  # git on Linux skips a hook without the mode bit
+
+
 def test_installer_is_idempotent(repo: Path) -> None:
     installer = str(repo / "tools" / "install_git_hooks.py")
     first = run(repo, sys.executable, installer)

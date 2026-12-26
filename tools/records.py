@@ -60,7 +60,7 @@ def read_inside(root: Path, rel: str, limit: int = MAX_BYTES) -> bytes:
     try:
         full = (base / rel).resolve()
         full.relative_to(base)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):  # RuntimeError: a symlink loop before Python 3.13
         raise UnsafeFile("resolves outside the project root") from None
     if not stat.S_ISREG(full.stat().st_mode):
         raise UnsafeFile("is not a regular file")

@@ -141,7 +141,7 @@ def resolve_in_root(root: Path, raw: object, casefold: bool | None = None) -> Pa
     try:
         full = (base / rel).resolve()
         full.relative_to(base)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):  # RuntimeError: a symlink loop before Python 3.13
         raise RecordPathError("the record path resolves outside the project root") from None
     return full
 

@@ -1233,6 +1233,7 @@ def test_a_repository_config_cannot_start_a_program_through_core_fsmonitor(tmp_p
     marker = tmp_path / "fsmonitor-ran"
     script = tmp_path / "fsmonitor.sh"  # outside the repository, so it is not a change itself
     script.write_text(f'#!/bin/sh\n: > "{posix(marker)}"\nexit 1\n', encoding="utf-8", newline="\n")
+    script.chmod(0o755)  # git starts the script itself, which needs the mode bit on Linux
     sh_git(root, "config", "core.fsmonitor", posix(script))
     touch(root, "src/a.py")
     sh_git(root, "status", "--porcelain")  # control run: plain git does start the program

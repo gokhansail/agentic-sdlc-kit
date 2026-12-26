@@ -32,6 +32,6 @@ class RootLock:
         try:
             full = (self.root / rel).resolve()
             full.relative_to(self.root)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):  # RuntimeError: a symlink loop before Python 3.13
             raise RootLockError("path: resolves outside the project root") from None
         return full

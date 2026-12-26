@@ -40,7 +40,9 @@ flowchart TD
 
 ## Install and first steps
 
-Requirements: Claude Code, git, Python 3.10 or newer as `python`, `python3` or `py -3` (the hook checks for it; tested with 3.10.4 only), and `sh` (on Windows, Git Bash). The hooks run through `sh`. All 7 roles use the model aliases `opus` or `sonnet`; no role runs on Haiku. The MCP server is optional and needs the `mcp` Python package: `python -m pip install "mcp>=2.3,<3"` (see below).
+Requirements: Claude Code, git, Python 3.10 or newer as `python`, `python3` or `py -3` (the hook checks for it), and `sh` (on Windows, Git Bash). The hooks run through `sh`. All 7 roles use the model aliases `opus` or `sonnet`; no role runs on Haiku. The MCP server is optional and needs the `mcp` Python package: `python -m pip install "mcp>=2.3,<3"` (see below).
+
+The tests run in CI on Windows (Python 3.10) and Linux (Python 3.10 and 3.14). The plugin itself was used on Windows only. Some Linux systems have no bare `python`, which the server needs, and some refuse `pip install` outside a virtual environment.
 
 This repository is its own plugin marketplace. In a Claude Code session, add it and install the plugin:
 
@@ -95,7 +97,8 @@ Then, in the project you want to work on:
 - A hook timeout lets the write through. Without Git Bash on Windows the hook does not run.
 - A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped.
 - 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name.
-- The bench used one synthetic project and one model. Everything was run on one Windows machine with Claude Code versions 2.1.296 to 2.1.327.
+- The bench used one synthetic project and one model, and ran on one Windows machine.
+- The plugin was used on Windows only, with Claude Code versions 2.1.296 to 2.1.327. On Linux only the test suite is set up, in CI.
 
 ## Tests and license
 

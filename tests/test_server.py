@@ -9,6 +9,7 @@ import ast
 import asyncio
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -602,6 +603,20 @@ def test_root_lock_denies_a_link_pointing_outside(lock: RootLock, tmp_path: Path
             lock.resolve(raw)
 
 
+def test_root_lock_denies_a_path_that_resolve_reports_as_a_symlink_loop(
+        monkeypatch: pytest.MonkeyPatch, lock: RootLock) -> None:
+    real = Path.resolve
+
+    def looped(self: Path, strict: bool = False) -> Path:
+        if self.name == "a.py":
+            raise RuntimeError(f"Symlink loop from '{self}'")  # what Python 3.10 to 3.12 raise
+        return real(self, strict)
+
+    monkeypatch.setattr(Path, "resolve", looped)
+    with pytest.raises(RootLockError):
+        lock.resolve("src/a.py")
+
+
 def test_root_lock_allows_a_link_pointing_inside(lock: RootLock) -> None:
     link = lock.root / "inner"
     if not _make_link(link, lock.root / "src"):
@@ -839,11 +854,16 @@ def test_ci_workflow_has_the_expected_steps() -> None:
         import yaml
     except ImportError:
         yaml = None
+    combinations = [("windows-latest", "3.10"), ("ubuntu-latest", "3.10"), ("ubuntu-latest", "3.14")]
     if yaml is not None:
-        data = yaml.safe_load(text)
-        assert data["jobs"]["pytest"]["runs-on"] == "windows-latest"
-    for line in ("runs-on: windows-latest", "uses: actions/checkout@v4", "uses: actions/setup-python@v5",
-                 'python-version: "3.10"', "python -m pip install -r requirements-dev.txt", "python -m pytest -q"):
+        job = yaml.safe_load(text)["jobs"]["pytest"]
+        assert job["runs-on"] == "${{ matrix.os }}"
+        assert job["strategy"]["fail-fast"] is False
+        assert [(row["os"], row["python-version"]) for row in job["strategy"]["matrix"]["include"]] == combinations
+    assert re.findall(r'- os: (\S+)\n +python-version: "([^"]+)"', text) == combinations
+    for line in ("fail-fast: false", "runs-on: ${{ matrix.os }}", "uses: actions/checkout@v4",
+                 "uses: actions/setup-python@v5", "python-version: ${{ matrix.python-version }}",
+                 "python -m pip install -r requirements-dev.txt", "python -m pytest -q -rs"):
         assert line in text
     assert "secrets" not in text
 

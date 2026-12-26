@@ -682,6 +682,24 @@ def test_a_record_file_that_is_a_link_pointing_outside_is_refused(tmp_path: Path
     assert "Secret" not in json.dumps(got)
 
 
+def test_a_record_file_that_resolve_reports_as_a_symlink_loop_is_an_error_answer(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    root = project(tmp_path)
+    real = Path.resolve
+
+    def looped(self: Path, strict: bool = False) -> Path:
+        if self.name == "DECISIONS.md":
+            raise RuntimeError(f"Symlink loop from '{self}'")  # what Python 3.10 to 3.12 raise
+        return real(self, strict)
+
+    monkeypatch.setattr(Path, "resolve", looped)
+    got = lookup.decisions(root)
+    assert got["items"] == [] and got["error"] == "decisions: the record path resolves outside the project root"
+    assert str(tmp_path) not in json.dumps(got)
+    with pytest.raises(records.UnsafeFile):
+        records.read_inside(root, "DECISIONS.md")
+
+
 def test_a_record_file_that_is_a_folder_is_an_error_answer(tmp_path: Path) -> None:
     root = bare(tmp_path)
     (root / "TASKS.md").mkdir()
