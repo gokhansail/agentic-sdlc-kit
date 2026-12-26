@@ -1,0 +1,26 @@
+# Markdown is ignored by default. Each exception is listed by name.
+*.md
+!/README.md
+!/agents/*.md
+!/skills/*/SKILL.md
+!/templates/*.md
+!/bench/README.md
+!/bench/project/README.md
+!/bench/tasks/B?/task.md
+!/docs/bench-results.md
+!/tests/fixtures/server/*.md
+!/tests/fixtures/server/lookup/*.md
+!/tests/fixtures/server/lookup/audits/*.md
+
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.sdlc/local/
+.sdlc/metrics.jsonl
+.sdlc/active-contract.md
+.env
+
+__pycache__/
+.venv/
+.pytest_cache/
+node_modules/

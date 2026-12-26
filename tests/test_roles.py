@@ -1,0 +1,80 @@
+"""Role files in `agents/`: the seven roles and their frontmatter values."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "agents"
+
+MODELS = {"opus", "sonnet", "haiku", "fable"}
+EFFORTS = {"low", "medium", "high", "xhigh"}
+EXPECTED = {"auditor-mini", "auditor", "cto", "developer", "scout", "scribe", "tech-writer"}
+
+
+def _text(path: Path) -> str:
+    return path.read_bytes().decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _names(folder: Path) -> set[str]:
+    return {p.stem for p in folder.glob("*.md")}
+
+
+def frontmatter(path: Path) -> dict[str, str] | None:
+    """The frontmatter fields, or None when the file has no frontmatter block."""
+    m = re.match(r"---\n(.*?)\n---\n", _text(path), re.S)
+    if not m:
+        return None
+    fields = {}
+    for line in m.group(1).split("\n"):
+        key, _, value = line.partition(":")
+        fields[key.strip()] = value.strip()
+    return fields
+
+
+def value_errors(path: Path) -> list[str]:
+    """Problems with `model` and `effort` in one role file; empty when valid."""
+    fm = frontmatter(path)
+    if fm is None:
+        return ["frontmatter: missing"]
+    errors = []
+    if fm.get("model") not in MODELS:
+        errors.append(f"model: {fm.get('model')!r}")
+    if fm.get("effort") not in EFFORTS:
+        errors.append(f"effort: {fm.get('effort')!r}")
+    return errors
+
+
+def test_the_folder_holds_the_seven_roles():
+    assert _names(SOURCE) == EXPECTED
+
+
+def _role(tmp_path: Path, model: str, effort: str) -> Path:
+    p = tmp_path / "role.md"
+    p.write_text(f"---\nname: r\nmodel: {model}\neffort: {effort}\n---\n\nBody\n", encoding="utf-8")
+    return p
+
+
+def test_model_and_effort_values_are_valid():
+    for path in sorted(SOURCE.glob("*.md")):
+        assert value_errors(path) == [], path.name
+
+
+def test_valid_role_has_no_errors(tmp_path):
+    assert value_errors(_role(tmp_path, "sonnet", "medium")) == []
+
+
+def test_bad_model_is_reported(tmp_path):
+    errors = value_errors(_role(tmp_path, "gpt", "medium"))
+    assert len(errors) == 1 and errors[0].startswith("model")
+
+
+def test_bad_effort_is_reported(tmp_path):
+    errors = value_errors(_role(tmp_path, "sonnet", "max"))
+    assert len(errors) == 1 and errors[0].startswith("effort")
+
+
+def test_missing_frontmatter_is_reported(tmp_path):
+    p = tmp_path / "plain.md"
+    p.write_text("No frontmatter here\n", encoding="utf-8")
+    assert value_errors(p) == ["frontmatter: missing"]
