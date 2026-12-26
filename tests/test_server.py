@@ -827,7 +827,7 @@ def test_marketplace_entry_matches_the_plugin_manifest() -> None:
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     assert market["name"] == "agentic-sdlc-kit"
     assert market["owner"]["name"]
-    assert plugin["version"] == "0.1.1"
+    assert plugin["version"] == "0.2.0"
     (entry,) = market["plugins"]
     assert entry["name"] == plugin["name"]
     assert entry["source"] == "./"

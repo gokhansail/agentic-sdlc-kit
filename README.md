@@ -2,7 +2,7 @@
 
 A Claude Code plugin for running software work with several AI agents. It gives fixed roles, a written task contract for each task, a scope guard on file writes, a review of every diff, a pre-push guard, and an independent audit role. A read-only MCP server gives access to the project's records.
 
-Status: version 0.1.1, experimental, not maintained.
+Status: version 0.2.0, experimental, not maintained.
 
 ## Who did what
 
@@ -12,7 +12,7 @@ This repository starts from one commit. The earlier development history is not p
 
 ## Result against a plain prompt
 
-On 6 tasks in one synthetic project, a plain prompt and the kit both passed 18 of 18 runs, scored by hidden tests. The kit cost 3.30 times the tokens, 2.42 times the time and 2.51 times the USD. The tasks were too easy to separate the two, so the result is "no difference in task results, at a higher cost". The rule for reading the result was fixed before the first scored run. Tables and limits: `docs/bench-results.md`.
+On 6 tasks in one synthetic project, a plain prompt and the kit both passed 18 of 18 runs, scored by hidden tests. The kit cost 3.30 times the tokens, 2.42 times the time and 2.51 times the USD. The tasks were too easy to separate the two, so the result is "no difference in task results, at a higher cost". The rule for reading the result was fixed before the first scored run. The bench measured an earlier version of the kit; 0.2.0 was not measured. Tables and limits: `docs/bench-results.md`.
 
 ## How a task runs
 
@@ -93,12 +93,12 @@ Then, in the project you want to work on:
 - The guard checks against the contract that the lead session writes. It catches a mistake and is not a security boundary.
 - The close script runs the command that the contract's `Tests` line names. No hook stops a session from deleting the contract file through the shell, or from rewriting that line before the close.
 - Each role has its own tool list, and the lists of `cto`, `auditor` and `auditor-mini` are the same. Limits inside a tool, such as read-only use of the shell, are instructions.
-- The MCP server is for the lead session. The role tool lists do not include its tools.
+- `cto`, `auditor` and `auditor-mini` list 6 record tools of the MCP server; the other 4 roles list none.
 - A hook timeout lets the write through. Without Git Bash on Windows the hook does not run.
 - A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped.
 - 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name.
 - The bench used one synthetic project and one model, and ran on one Windows machine.
-- The plugin was used on Windows only, with Claude Code versions 2.1.296 to 2.1.327. On Linux only the test suite is set up, in CI.
+- The plugin was used on Windows only, with Claude Code versions 2.1.296 to 2.1.327. On Linux only the test suite was run, in CI.
 
 ## Tests and license
 

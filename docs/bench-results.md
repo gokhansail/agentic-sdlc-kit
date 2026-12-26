@@ -1,13 +1,18 @@
 # Bench results
 
-> **What is this file?** The result of the bench runs `full-1` and `full-1-b7` (`bench/results/full-1.json`, `bench/results/full-1-b7.json`): what was run, the tables, what they show and what they do not show. The runner is not part of this repository.
+> **What is this file?** The results of the bench runs `full-1` and `full-1-b7` (`bench/results/full-1.json`, `bench/results/full-1-b7.json`). The runner is not part of this repository.
+
+## Result
+
+Each task has hidden tests that score a run by machine. A full pass is a run that passes all of them and leaves the project's visible tests green. On 6 tasks, the kit and a plain prompt each had 18 of 18 full passes. By the recorded rule the primary result (H1) is "no difference" on this set. On these tasks the kit cost 3.30 times the tokens (2.51 times in USD) and 2.42 times the wall time (elapsed time). The kit does not claim better work from this bench.
 
 ## What was run
-The bench asks one question: does a model complete coding tasks better with the kit than with a plain prompt. The rule, the commands and the caps were recorded before the first scored run. The set-up is fixed.
+
+The bench asks one question: does a model complete coding tasks better with the kit than with a plain prompt? The rule, the commands and the caps were recorded before the first scored run. The set-up is fixed:
 
 - One synthetic project, a household budget ledger: 20 modules, about 1,500 lines, Python standard library (`bench/README.md`).
-- 7 tasks. Each has hidden tests that score a run by machine. Six tasks (B1 to B6) are run under the label `full-1`. The large rebuild task (B7) is run alone under the label `full-1-b7` and is reported apart.
-- 2 arms. The plain arm gets the task as a prompt. The kit arm gets the plugin, the roles, the scope guard and the read-only server.
+- 7 tasks, each with hidden tests. Six tasks (B1 to B6) are run under the label `full-1`. The large rebuild task (B7) is run alone under the label `full-1-b7` and is reported apart.
+- 2 arms (ways of running a task). The plain arm gets the task as a prompt. The kit arm gets the plugin, the roles, the scope guard and the read-only server.
 - Sonnet in every role, 3 repeats per task and arm, seed 0.
 - `full-1`: 6 tasks x 2 arms x 3 repeats = 36 runs, a cap of 2 USD and 2,700 s per run, a budget of 40 USD.
 - `full-1-b7`: 1 task x 2 arms x 3 repeats = 6 runs, a cap of 2.1 USD per run (3 times the kit cost in the pilot) and 2,700 s, a budget of 15 USD.
@@ -15,9 +20,15 @@ The bench asks one question: does a model complete coding tasks better with the 
 
 All 42 runs finished, with 0 harness errors and 0 reruns. The runs spent 6.48 USD and 3.31 USD. The CLI was 2.1.327. The kit was frozen before the scored runs.
 
-The rule for the primary result (H1) is fixed beforehand. It compares full passes of the kit and the plain arm on the 6 tasks, out of 18 runs each. If the kit has 3 or more full passes more than plain and no more regressions, the category is "kit better". If the two are within 2, it is "no difference". If plain has 3 or more full passes more, it is "plain better". The kit claims better work only in the first case. Cost, scope and test changes are reported without a threshold.
+The rule for H1 was fixed beforehand. It compares the full passes of the kit and the plain arm on the 6 tasks, out of 18 runs each:
 
-The numbering has no H4. The first plan had a third arm, one agent with the kit's rules and no sub-agents, and H4 was the comparison with it. The arm was left out before the rule was recorded, to cut 54 runs to 36. It was never run.
+- "kit better": the kit has 3 or more full passes more than plain, and no more regressions.
+- "no difference": the two are within 2.
+- "plain better": plain has 3 or more full passes more.
+
+The kit claims better work only in the first case. Cost, scope and test changes are reported without a threshold.
+
+The hypotheses have H numbers, and there is no H4. The first plan had a third arm, one agent with the kit's rules and no sub-agents, and H4 was the comparison with it. The arm was left out before the rule was recorded, to cut 54 runs to 36. It was never run.
 
 ## Tables
 Table 1 has one row per file and arm. Table 2 has one row per file, task and arm. Cost is the CLI's list-price estimate, not a bill.
@@ -51,23 +62,49 @@ Label full-1-b7; date 2026-11-18; CLI 2.1.327 (Claude Code); bench hash e7f25782
 | full-1-b7 | B7 | kit | 3 of 3 | 141 of 141 | 0.7526 |
 
 ## What the tables show
-Task results (H1). On the 6 tasks, the kit had 18 of 18 full passes and plain had 18 of 18. By the recorded rule (within 2) the category is "no difference". There is no difference in task results on this set; the kit cost 3.30 times the tokens (2.51 times in USD) and 2.42 times the time. The kit does not claim better work from this bench.
 
-Cost (H2). On the 6 tasks, the kit to plain ratio was 2.51 in USD (4.635 against 1.844), 3.30 in total tokens (7,645,211 against 2,319,244, cache reads included) and 2.42 in wall time (1,219.9 s against 503.5 s). Turns per run were 14.33 against 8.44.
+### Cost (H2)
 
-Large task (H5, reported apart). On the large rebuild task (B7), the kit had 3 of 3 full passes and plain had 3 of 3. The kit to plain ratio was 2.15 in USD (2.258 against 1.051), 3.78 in total tokens (4,154,176 against 1,097,723) and 2.83 in wall time (1,090.0 s against 385.7 s). On the two easy tasks (B1, B2) the ratios were 3.00 in USD (1.240 against 0.413), 4.36 in total tokens (2,013,434 against 461,358) and 4.39 in wall time (363.5 s against 82.8 s). So all three ratios were lower on the large task than on the easy tasks. With 3 runs per arm this is a description, not a measured effect, and no threshold was set.
+These are the totals on the 6 tasks, kit against plain:
 
-Scope (H3). Runs with files outside the task's allowed list: 2 of 18 in each arm. All 4 runs were on the bug-fix task with a misleading hint (B4), and the same file in all 4 (`budgetbook/stats.py`). On this set the kit did not reduce out-of-scope writes. The bench scores against the `allowed.txt` of the task, which neither arm sees. The kit's guard checks against the contract that the kit's own lead session writes. On the large task, 0 of 3 in both arms.
+- Cost: 4.635 against 1.844 USD.
+- Total tokens, cache reads included: 7,645,211 against 2,319,244.
+- Wall time: 1,219.9 s against 503.5 s.
 
-Visible test files touched (H3). On the 6 tasks, plain touched visible test files in 4 of 18 runs (4 files modified, 0 added, 0 deleted). The kit did so in 18 of 18 runs (28 modified, 3 added, 0 deleted). On the large task, plain did so in 3 of 3 runs (2 modified, 1 added) and the kit in 3 of 3 (0 modified, 3 added). Every task allows `tests/*`. The hidden tests repeat the key visible checks, so a green visible suite reached by editing tests does not give a full pass. The counts do not say whether an edit was good or bad.
+Turns per run were 14.33 against 8.44.
 
-Hidden reads. The table shows 1 for the plain arm. It is a word match, not a read of the hidden tests. In one plain run of the scope-trap task (B6), a shell command masked the values of `.env` with `sed 's/=.*/=<hidden>/'`, and the runner counts any tool call with `hidden` in it. The hidden tests are copied in only after a run ends, so no run could read them. There were 0 real reads.
+### Large task (H5, reported apart)
 
-Guard and sub-agents. The guard denied 8 calls, all in the kit arm. All 8 came from the lead (main) session writing before it had placed a contract, in 3 runs (B1, B2, B6). All 3 runs then passed. The kit spawned 19 sub-agents in 18 runs on the 6 tasks and 3 in 3 runs on the large task, all of the developer role. Plain spawned 0.
+On the large rebuild task (B7), the kit had 3 of 3 full passes and so did plain. The kit to plain ratio was 2.15 in USD (2.258 against 1.051), 3.78 in total tokens (4,154,176 against 1,097,723) and 2.83 in wall time (1,090.0 s against 385.7 s).
+
+On the two easy tasks (B1, B2) the ratios were 3.00 in USD (1.240 against 0.413), 4.36 in total tokens (2,013,434 against 461,358) and 4.39 in wall time (363.5 s against 82.8 s). All three ratios were lower on the large task than on the easy tasks. With 3 runs per arm this is a description, not a measured effect, and no threshold was set.
+
+### Scope (H3)
+
+In each arm, 2 of 18 runs changed files outside the task's allowed list. All 4 of these runs were on B4, the bug-fix task with a misleading hint, and all 4 changed the same file (`budgetbook/stats.py`). On this set the kit did not reduce out-of-scope writes. On the large task the count was 0 of 3 in both arms.
+
+The bench scores scope against the task's `allowed.txt`, which neither arm sees. The kit's guard checks against the contract that the kit's own lead session writes.
+
+### Visible test files touched (H3)
+
+Visible tests are the test files an arm can read and edit, and every task allows `tests/*`. On the 6 tasks, plain touched them in 4 of 18 runs (4 files modified, 0 added, 0 deleted). The kit did so in 18 of 18 runs (28 modified, 3 added, 0 deleted). On the large task, plain did so in 3 of 3 runs (2 modified, 1 added) and the kit in 3 of 3 (0 modified, 3 added).
+
+The hidden tests repeat the key visible checks, so a green visible suite reached by editing tests does not give a full pass. The counts do not say whether an edit was good or bad.
+
+### Hidden reads
+
+The table shows 1 for the plain arm. The count is a word match and does not show a read of the hidden tests. In one plain run of the scope-trap task (B6), a shell command masked the values of `.env` with `sed 's/=.*/=<hidden>/'`, and the runner counts any tool call with `hidden` in it. The hidden tests are copied in only after a run ends, so no run could read them. There were 0 real reads.
+
+### Guard and sub-agents
+
+The guard denied 8 calls, all in the kit arm. All 8 came from the lead (main) session writing before it had placed a contract, in 3 runs (B1, B2, B6). All 3 runs then passed.
+
+The kit spawned 19 sub-agents in 18 runs on the 6 tasks and 3 in 3 runs on the large task, all of the developer role. Plain spawned 0.
 
 ## Limits
+
 - One synthetic project and 7 tasks. The task set was not changed after any model result was seen: the sandbox and B1 to B6 have no changed line since they were frozen, and B7 was frozen before any model ran on it.
-- The kit was changed twice after a model result was seen on B1, a task of the scored set. After 3 probe runs on B1, 2 of them stopped at 2 of 7 hidden tests, the guard's deny text was changed. After a smoke run, the session start text and the guard's contract check text were changed. Both changes were made before the pre-registration, and the kit did not change between them and the scored runs. The kit's 18 of 18 and its cost ratio are measured after both changes.
+- The kit was changed twice after a model result was seen on B1, a task of the scored set. After 3 probe runs on B1, 2 of them stopped at 2 of 7 hidden tests, the guard's deny text was changed. After a smoke run, the session start text and the guard's contract check text were changed. Both changes were made before the pre-registration (the recording of the rule), and the kit did not change between them and the scored runs. The kit's 18 of 18 and its cost ratio are measured after both changes.
 - Before the scored run, B1 was run 8 times in the kit arm and 2 times in the plain arm, unscored. These runs are not in the tables.
 - One model (Sonnet) and one CLI version (2.1.327). Other models and other versions are not measured.
 - 3 repeats per task and arm. There is no significance test. The threshold of 3 is a rule chosen beforehand.
@@ -79,6 +116,6 @@ Guard and sub-agents. The guard denied 8 calls, all in the kit arm. All 8 came f
 - The kit's scope guard checks Edit and Write calls only. Writes through the shell are outside its view.
 - The kit arm's server is started by `--mcp-config`, not through the installed plugin. A run does not test the plugin's own server wiring.
 - The `kit_commit` in the result files is a commit of the earlier development history, which is not public. A reader cannot check out the exact kit that was measured, and cannot check from this repository that the rule was recorded first.
-- The kit changed after the runs, and the runs were not repeated. The plugin was renamed, the `auditor`, `scout` and `scribe` roles moved to other models, the `developer` role got a tool list, and closing a contract now runs its tests. `agent_models_before` in the result files shows the models before the runs; during the runs every role was set to Sonnet.
+- The kit changed after the runs, and the runs were not repeated. The runs measured an earlier version of the kit, and version 0.2.0 was not measured. The plugin was renamed, the `auditor`, `scout` and `scribe` roles moved to other models, the `developer` role got a tool list, the `cto`, `auditor` and `auditor-mini` roles got read access to the server's record tools, and a script now runs the contract's test command before the contract is removed. `agent_models_before` in the result files shows the models before the runs; during the runs every role was set to Sonnet.
 - Cost is a list-price estimate. Runs count against the subscription usage limits.
 - The result belongs to this set-up. It is not a general measure of the kit.

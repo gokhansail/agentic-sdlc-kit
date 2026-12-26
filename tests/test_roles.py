@@ -1,6 +1,7 @@
 """Role files in `agents/`: the seven roles and their frontmatter values."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -53,9 +54,32 @@ def tools(name: str) -> set[str]:
     return {t.strip() for t in value.split(",") if t.strip()}
 
 
+RECORD_ROLES = {"auditor", "auditor-mini", "cto"}
+RECORD_TOOLS = ("status", "tasks", "decisions", "findings", "lessons", "log")
+
+
+def record_tool_names() -> set[str]:
+    """The names a role file lists for the server's record tools: plugin name, server key, tool."""
+    plugin = json.loads(_text(ROOT / ".claude-plugin" / "plugin.json"))
+    (server,) = plugin["mcpServers"]
+    return {f"mcp__plugin_{plugin['name']}_{server}__{tool}" for tool in RECORD_TOOLS}
+
+
 def test_every_role_has_a_tool_list_of_known_tools():
     for name in sorted(EXPECTED):
-        assert tools(name) and tools(name) <= TOOLS, name
+        known = TOOLS | record_tool_names() if name in RECORD_ROLES else TOOLS
+        assert tools(name) and tools(name) <= known, name
+
+
+def test_only_the_three_record_roles_hold_the_server_tools():
+    for name in sorted(EXPECTED):
+        held = {t for t in tools(name) if t.startswith("mcp__")}
+        assert held == (record_tool_names() if name in RECORD_ROLES else set()), name
+
+
+def test_every_record_tool_is_registered_in_the_server():
+    registered = set(re.findall(r'@server\.tool\(\s*name="(\w+)"', _text(ROOT / "server" / "main.py")))
+    assert set(RECORD_TOOLS) <= registered
 
 
 def test_who_can_edit_and_who_only_reads():
