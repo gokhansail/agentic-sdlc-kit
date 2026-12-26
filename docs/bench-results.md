@@ -17,6 +17,8 @@ All 42 runs finished, with 0 harness errors and 0 reruns. The runs spent 6.48 US
 
 The rule for the primary result (H1) is fixed beforehand. It compares full passes of the kit and the plain arm on the 6 tasks, out of 18 runs each. If the kit has 3 or more full passes more than plain and no more regressions, the category is "kit better". If the two are within 2, it is "no difference". If plain has 3 or more full passes more, it is "plain better". The kit claims better work only in the first case. Cost, scope and test changes are reported without a threshold.
 
+The numbering has no H4. The first plan had a third arm, one agent with the kit's rules and no sub-agents, and H4 was the comparison with it. The arm was left out before the rule was recorded, to cut 54 runs to 36. It was never run.
+
 ## Tables
 Table 1 has one row per file and arm. Table 2 has one row per file, task and arm. Cost is the CLI's list-price estimate, not a bill.
 
@@ -76,5 +78,7 @@ Guard and sub-agents. The guard denied 8 calls, all in the kit arm. All 8 came f
 - The scope measure is against `allowed.txt`, which neither arm sees.
 - The kit's scope guard checks Edit and Write calls only. Writes through the shell are outside its view.
 - The kit arm's server is started by `--mcp-config`, not through the installed plugin. A run does not test the plugin's own server wiring.
+- The `kit_commit` in the result files is a commit of the earlier development history, which is not public. A reader cannot check out the exact kit that was measured, and cannot check from this repository that the rule was recorded first.
+- The kit changed after the runs, and the runs were not repeated. The plugin was renamed, the `auditor`, `scout` and `scribe` roles moved to other models, the `developer` role got a tool list, and closing a contract now runs its tests. `agent_models_before` in the result files shows the models before the runs; during the runs every role was set to Sonnet.
 - Cost is a list-price estimate. Runs count against the subscription usage limits.
 - The result belongs to this set-up. It is not a general measure of the kit.

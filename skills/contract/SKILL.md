@@ -25,5 +25,9 @@ Every write below uses Write or Edit, never a shell command: the scope guard see
    active file and run it again.
 
 ## Close
-Only when `$ARGUMENTS` is `close`. Ask: "Remove the active contract?" After a yes, delete
-`.sdlc/active-contract.md` with a shell command (no file tool deletes). Do not edit the tasks record.
+Only when `$ARGUMENTS` is `close`. Do not edit the tasks record.
+1. Read `.sdlc/active-contract.md`. Run the test command its Tests line names, now, and show the summary line.
+2. A test fails, or the command cannot run: the task is not done. Say why and stop; the contract stays.
+   The Tests line names no command: say "no tests named" and go on.
+3. Ask: "Remove the active contract?" After a yes, delete the file with a shell command (no file tool deletes).
+If the customer drops the task, skip steps 1 and 2 and report it as "dropped", never as "done".

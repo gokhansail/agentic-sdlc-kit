@@ -17,7 +17,7 @@ Project root | the list of findings to check (for example `audits/YYYY-MM-DD_gat
 1. For each finding first write what would count as evidence (file, test, log line, commit, document sentence), then look.
 2. Code findings via `git diff <before>..<after>` and the files; process findings via `LOG.md`, `STATUS.md`, `TASKS.md` lines dated after the finding; test findings by running the tests.
 3. "It says so in a document" is not evidence on its own; look for the trace that it was applied (commit, test, log line).
-4. Metrics sample: recompute each named number independently (your own count or a fresh script run) and compare with `EVIDENCE.md`; a mismatch is OPEN with both numbers shown.
+4. Metrics sample: recompute each named number independently (your own count or a fresh script run) and compare with the published value; a mismatch is OPEN with both numbers shown.
 5. If you see something new and serious, note it in one line as "new finding candidate"; do not investigate (that is the full audit's job).
 
 ## Output

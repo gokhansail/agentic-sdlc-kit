@@ -1,7 +1,7 @@
 """Tests for the scope guard: the decision (tools/scope_guard.py) and its launcher.
 
 Hook input comes from tests/fixtures/scope/*.json, copies of input captured from a
-real session (P-30) with the project path replaced by {ROOT}. Every project here
+real session with the project path replaced by {ROOT}. Every project here
 lives in a pytest temp dir; this repository has no .sdlc/project.md and the guard
 does not run on it.
 """
@@ -694,7 +694,7 @@ def test_one_event_line_per_decision_without_a_path(tmp_path: Path) -> None:
         {"event": "scope", "date": TODAY, "task": "T-99", "state": "active", "decision": "allow",
          "tool": "Write", "agent": None},
         {"event": "scope", "date": TODAY, "task": "T-99", "state": "active", "decision": "deny",
-         "tool": "Write", "agent": "p30probe:writer-probe"},
+         "tool": "Write", "agent": "probe:writer-probe"},
     ]
     text = (root / ".sdlc" / "metrics.jsonl").read_text(encoding="utf-8")
     for forbidden in (str(root), "src", "nope", "a.py", "/", "\\"):

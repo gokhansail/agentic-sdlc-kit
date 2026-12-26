@@ -21,7 +21,7 @@ Project root | task id and title | the developer's or writer's report (fixed for
 5. Metrics line: if the TL gives values (review rounds, question return, outcome, out-of-scope files), write exactly the line the TL dictates, in the place the TL names.
 
 ## What you do not touch
-`DECISIONS.md`, `TASKS.md`, `CLAUDE.md`, `PLAYBOOK.md`, `README.md`, `cto/`, `audits/`, code, `.claude/`. If you see something that belongs there, write "To the TL: <note>" in your report.
+`DECISIONS.md`, `TASKS.md`, `CLAUDE.md`, `README.md`, `cto/`, `audits/`, code, `.claude/`. If you see something that belongs there, write "To the TL: <note>" in your report.
 
 ## Rules
 - Copy the existing file's format (headings, bullets, date format); invent nothing.

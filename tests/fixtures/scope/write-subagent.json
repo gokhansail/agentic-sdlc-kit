@@ -1,6 +1,6 @@
 {
  "agent_id": "agentX",
- "agent_type": "p30probe:writer-probe",
+ "agent_type": "probe:writer-probe",
  "cwd": "{ROOT}",
  "effort": {
   "level": "low"

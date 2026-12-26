@@ -1,6 +1,6 @@
 # Lessons
 
-Fixture in the format of templates/lesson-entry.md and of this repository's own lessons file. The entries are invented.
+Fixture in the format of templates/lesson-entry.md. The entries are invented.
 
 ## Entry template
 

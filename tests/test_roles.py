@@ -45,6 +45,25 @@ def value_errors(path: Path) -> list[str]:
     return errors
 
 
+TOOLS = {"Read", "Grep", "Glob", "Edit", "Write", "Bash"}
+
+
+def tools(name: str) -> set[str]:
+    value = (frontmatter(SOURCE / f"{name}.md") or {}).get("tools", "")
+    return {t.strip() for t in value.split(",") if t.strip()}
+
+
+def test_every_role_has_a_tool_list_of_known_tools():
+    for name in sorted(EXPECTED):
+        assert tools(name) and tools(name) <= TOOLS, name
+
+
+def test_who_can_edit_and_who_only_reads():
+    assert {n for n in EXPECTED if "Edit" in tools(n)} == {"developer", "scribe", "tech-writer"}
+    assert not tools("scout") & {"Edit", "Write"}
+    assert "Bash" not in tools("tech-writer")
+
+
 def test_the_folder_holds_the_seven_roles():
     assert _names(SOURCE) == EXPECTED
 

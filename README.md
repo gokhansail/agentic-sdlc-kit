@@ -2,7 +2,13 @@
 
 A Claude Code plugin for running software work with several AI agents. It gives fixed roles, a written task contract for each task, a scope guard on file writes, a review of every diff, a pre-push guard, and an independent audit role. A read-only MCP server gives access to the project's records.
 
-Status: version 0.1.1, experimental, not maintained. The kit's code, tests and text were written by AI agents under a human lead.
+Status: version 0.1.1, experimental, not maintained.
+
+## Who did what
+
+I set the rules, the roles and the approval steps. I decided what to build and what to measure, ran trials on my own projects, and approved each task. AI agents wrote the code, the tests and the text, including the bench tasks and their hidden tests.
+
+This repository starts from one commit. The earlier development history is not public.
 
 ## Result against a plain prompt
 
@@ -77,12 +83,15 @@ Then, in the project you want to work on:
 3. `/sdlc-lead:review` lists the files changed outside the contract and checks each acceptance line. It reads the working tree and runs the test command that the contract names.
 4. `/sdlc-lead:status` reports the phase, the open task and the open questions from the project records.
 5. `/sdlc-lead:install-hooks` installs the pre-push guard in the project's git repository. It runs only when you type it. `--refresh` replaces a stale copy and `--uninstall` restores the old hook folder.
-6. `/sdlc-lead:contract close` closes the contract when the task is approved.
+6. `/sdlc-lead:contract close` runs the contract's tests and closes the contract when they pass and you agree. A task with failing tests stays open, unless you drop it.
 
 ## Limits
 
 - The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view; `/sdlc-lead:review` compares the working tree and is the step that catches it.
 - The guard checks against the contract that the lead session writes. It catches a mistake and is not a security boundary.
+- The test run before a close is an instruction to the lead session. No hook enforces it.
+- Each role has its own tool list, and the lists of `cto`, `auditor` and `auditor-mini` are the same. Limits inside a tool, such as read-only use of the shell, are instructions.
+- The MCP server is for the lead session. The role tool lists do not include its tools.
 - A hook timeout lets the write through. Without Git Bash on Windows the hook does not run.
 - A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped.
 - 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name.

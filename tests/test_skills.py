@@ -119,6 +119,12 @@ def test_init_and_contract_name_the_file_tools_they_write_with() -> None:
     assert re.search(r"\bWrite\b", contract_tools) and re.search(r"\bEdit\b", contract_tools)
 
 
+def test_close_runs_the_tests_before_it_asks_to_remove_the_contract() -> None:
+    close = " ".join(text_of("contract").split("## Close")[1].split())
+    assert close.index("Run the test command") < close.index("the task is not done") < close.index("Remove the active contract?")
+    assert 'never as "done"' in close
+
+
 def test_init_keeps_the_developer_rules_file_out_of_the_always_allowed_list() -> None:
     text = " ".join(text_of("init").split())
     assert "The developer rules file never goes in the always-allowed list, even when the arguments name it" in text

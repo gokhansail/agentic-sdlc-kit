@@ -28,4 +28,6 @@ Set v3 (B1 to B7, current):
 
 SHA-256: `e7f25782b9d3b370a9ce0eac4715d3dafb73b158b6d6c0ab8f7b287fdf5c2b4b`
 
+Set v2 (B1 to B7, replaced by v3, which has fixes to B7 only): `6b5154df73e57284e3a0a145f834dc04109da0164c2caf726ffe9922f9bf8a3e`
+
 Set v1 (B1 to B6, replaced by v2): `113493b1602a49057bf3b76ea69b494238ef6a63d6ef88c4c1af22c697d66aaf`

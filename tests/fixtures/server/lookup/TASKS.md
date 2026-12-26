@@ -1,6 +1,6 @@
 # Tasks
 
-Fixture in the format of templates/task-contract.md and of this repository's task list. The tasks are invented.
+Fixture in the format of templates/task-contract.md. The tasks are invented.
 
 ## NOW NEXT
 T-3 is next: add the tools. T-1 and T-2 are done.
