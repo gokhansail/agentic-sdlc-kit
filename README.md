@@ -98,7 +98,7 @@ Then, in the project you want to work on:
 - A first push of existing history to a second remote is not scanned, because the commits another remote already has are skipped.
 - 3 skills (`contract`, `review`, `install-hooks`) approve command patterns wider than the scripts they name.
 - The bench used one synthetic project and one model, and ran on one Windows machine.
-- The plugin was used on Windows only, with Claude Code versions 2.1.296 to 2.1.327. On Linux only the test suite was run, in CI.
+- The plugin was used on Windows only, with Claude Code versions 2.1.296 to 2.1.332. On Linux only the test suite was run, in CI.
 
 ## Tests and license
 
