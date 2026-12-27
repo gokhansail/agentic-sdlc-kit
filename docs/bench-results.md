@@ -16,7 +16,7 @@ The bench asks one question: does a model complete coding tasks better with the 
 - Sonnet in every role, 3 repeats per task and arm, seed 0.
 - `full-1`: 6 tasks x 2 arms x 3 repeats = 36 runs, a cap of 2 USD and 2,700 s per run, a budget of 40 USD.
 - `full-1-b7`: 1 task x 2 arms x 3 repeats = 6 runs, a cap of 2.1 USD per run (3 times the kit cost in the pilot) and 2,700 s, a budget of 15 USD.
-- The pilot had 4 runs and was not scored. It set only the caps of the large task.
+- The pilot had 4 runs, one per arm on B3 and on B7, and was not scored. It set only the caps of the large task.
 
 All 42 runs finished, with 0 harness errors and 0 reruns. The runs spent 6.48 USD and 3.31 USD. The CLI was 2.1.327. The kit was frozen before the scored runs.
 
@@ -108,7 +108,9 @@ The kit spawned 19 sub-agents in 18 runs on the 6 tasks and 3 in 3 runs on the l
 - Before the scored run, B1 was run 8 times in the kit arm and 2 times in the plain arm, unscored. These runs are not in the tables.
 - One model (Sonnet) and one CLI version (2.1.327). Other models and other versions are not measured.
 - 3 repeats per task and arm. There is no significance test. The threshold of 3 is a rule chosen beforehand.
-- Both arms passed every task, so the set did not separate the arms. The result is at the ceiling of the tests.
+- Both arms passed every task, so the set did not separate the arms. The result is at the ceiling of the tests. The pilot had already shown this on B3 and B7: all 4 runs passed every hidden test. The scored runs went ahead with the same tasks.
+- A blind review of the 3 pairs of B7 diffs was planned as a secondary measure and was not done. By the recorded rule it could not change the primary result.
+- The plan made before the runs held a second sentence for this result: "What it adds is control: N out-of-scope writes against M, and the records". It was replaced by "did not reduce out-of-scope writes", because N equals M (2 of 18 runs in each arm).
 - A Sonnet `developer` agent wrote the sandbox, the tasks, the hidden tests and the reference patches. No bench run was used to build them. Both arms ran the same Sonnet model. A reader can expect a ceiling result from this setting.
 - The unchanged project already passes 20 of 47 hidden tests on B7, so the share of hidden tests passed on B7 has a floor. Both arms passed all 47 on every run, so no number on this page changes.
 - The large task is the only one of its size. Its tests judge printed text, JSON and CSV, exit codes and the ledger file. Machine scoring judges behaviour, not design or readability.

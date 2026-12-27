@@ -14,13 +14,15 @@ This repository starts from one commit. The earlier development history is not p
 
 On 6 tasks in one synthetic project, a plain prompt and the kit both passed 18 of 18 runs, scored by hidden tests. The kit cost 3.30 times the tokens, 2.42 times the time and 2.51 times the USD. The tasks were too easy to separate the two, so the result is "no difference in task results, at a higher cost". The rule for reading the result was fixed before the first scored run. The bench measured an earlier version of the kit; 0.2.0 was not measured. Tables and limits: `docs/bench-results.md`.
 
+The MCP server was measured apart, on an earlier version: 30 questions about a small synthetic repository, 3 repeats, with and without the server. It did not raise accuracy. Sonnet answered 90 of 90 correctly in both conditions, at 0.785 USD with the server and 1.138 USD without. Haiku answered 83 of 90 with the server and 87 of 90 without. The records of this measurement are not in this repository.
+
 ## How a task runs
 
 ```mermaid
 flowchart TD
     A[Go-ahead] --> B[Lead writes the contract]
     B --> C[Developer agent implements]
-    C --> D[Scope guard checks each file write against the contract]
+    C --> D[Scope guard checks each Edit and Write call against the contract]
     D --> E[Lead reviews the diff]
     E --> F[Approval]
     F --> G[Commit and push through the pre-push guard]
@@ -89,7 +91,7 @@ Then, in the project you want to work on:
 
 ## Limits
 
-- The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view; `/sdlc-lead:review` compares the working tree and is the step that catches it.
+- The scope guard checks the file-tool calls (Write, Edit, NotebookEdit) only. A write through the shell is outside its view; `/sdlc-lead:review` compares the working tree and is the step that catches it. In one trial on a real project the guard saw 1 of the 23 files the developer role wrote; the rest went through the shell. The record of that trial is not public.
 - The guard checks against the contract that the lead session writes. It catches a mistake and is not a security boundary.
 - The close script runs the command that the contract's `Tests` line names. No hook stops a session from deleting the contract file through the shell, or from rewriting that line before the close.
 - Each role has its own tool list, and the lists of `cto`, `auditor` and `auditor-mini` are the same. Limits inside a tool, such as read-only use of the shell, are instructions.
